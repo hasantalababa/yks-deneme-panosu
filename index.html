@@ -18,8 +18,8 @@
     /* 1. KAHVE (Coffee — Light Default) */
     :root, [data-palette="coffee"][data-theme="light"] {
       --bg: #F5EFE6;
-      --bg-glow-1: rgba(217, 155, 38, 0.14);
-      --bg-glow-2: rgba(166, 124, 82, 0.12);
+      --bg-glow-1: rgba(251, 188, 5, 0.14);
+      --bg-glow-2: rgba(234, 67, 53, 0.08);
       --card: #FFFDF9;
       --surface: #EDE4D7;
       --surface-hover: #E4D7C5;
@@ -31,19 +31,24 @@
       --espresso-hover: #362A22;
       --espresso-fg: #FAF5EE;
       --nav-bg: rgba(38, 29, 23, 0.94);
-      --nav-border: rgba(229, 176, 59, 0.24);
-      --gold: #E5B03B;
-      --gold-strong: #C98E1D;
+      --nav-border: rgba(251, 188, 5, 0.28);
+      --gold: #E5A924;
+      --gold-strong: #C2820D;
       --gold-fg: #231912;
-      --gold-soft: rgba(229, 176, 59, 0.16);
-      --sage: #4B7A5D;
-      --sage-soft: rgba(75, 122, 93, 0.14);
-      --terra: #C2573D;
-      --terra-soft: rgba(194, 87, 61, 0.14);
+      --gold-soft: rgba(251, 188, 5, 0.16);
+      --sage: #34A853;
+      --sage-soft: rgba(52, 168, 83, 0.14);
+      --terra: #EA4335;
+      --terra-soft: rgba(234, 67, 53, 0.13);
       --c1: #261D17;
       --c2: #B7895C;
-      --c3: #D4962A;
-      --c4: #4B7A5D;
+      --c3: #E5A924;
+      --c4: #34A853;
+      --ribbon: linear-gradient(90deg, #B7895C, #FBBC05, #EA4335);
+      --prog-a: linear-gradient(90deg, #B7895C, #FBBC05);
+      --prog-b: linear-gradient(90deg, #34A853, #FBBC05);
+      --icon-ring: rgba(251, 188, 5, 0.55);
+      --icon-glow: rgba(229, 169, 36, 0.22);
       --shadow: 0 10px 30px -12px rgba(48, 33, 21, 0.12), 0 2px 6px -2px rgba(48, 33, 21, 0.06);
       --shadow-sm: 0 4px 14px -6px rgba(48, 33, 21, 0.10);
       --radius: 20px;
@@ -53,8 +58,8 @@
     /* 1. KAHVE (Coffee — Dark) */
     [data-theme="dark"], [data-palette="coffee"][data-theme="dark"] {
       --bg: #17120F;
-      --bg-glow-1: rgba(232, 174, 60, 0.10);
-      --bg-glow-2: rgba(164, 114, 72, 0.09);
+      --bg-glow-1: rgba(251, 188, 5, 0.11);
+      --bg-glow-2: rgba(234, 67, 53, 0.08);
       --card: #211A16;
       --surface: #2B221D;
       --surface-hover: #362B24;
@@ -66,28 +71,109 @@
       --espresso-hover: #3B2E26;
       --espresso-fg: #FAF5EE;
       --nav-bg: rgba(31, 24, 20, 0.95);
-      --nav-border: rgba(235, 184, 68, 0.25);
-      --gold: #EBB844;
-      --gold-strong: #F2C45A;
+      --nav-border: rgba(251, 188, 5, 0.28);
+      --gold: #F4BA34;
+      --gold-strong: #FCC94D;
       --gold-fg: #1F1610;
-      --gold-soft: rgba(235, 184, 68, 0.16);
-      --sage: #6FA984;
-      --sage-soft: rgba(111, 169, 132, 0.16);
-      --terra: #E27A61;
-      --terra-soft: rgba(226, 122, 97, 0.16);
-      --c1: #EBB844;
+      --gold-soft: rgba(251, 188, 5, 0.16);
+      --sage: #57C975;
+      --sage-soft: rgba(87, 201, 117, 0.16);
+      --terra: #F26B5E;
+      --terra-soft: rgba(242, 107, 94, 0.16);
+      --c1: #F4BA34;
       --c2: #A68263;
-      --c3: #E27A61;
-      --c4: #6FA984;
+      --c3: #F26B5E;
+      --c4: #57C975;
+      --ribbon: linear-gradient(90deg, #A68263, #FBBC05, #F26B5E);
+      --prog-a: linear-gradient(90deg, #A68263, #FBBC05);
+      --prog-b: linear-gradient(90deg, #57C975, #FBBC05);
+      --icon-ring: rgba(251, 188, 5, 0.55);
+      --icon-glow: rgba(251, 188, 5, 0.24);
       --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
       --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* 0. İKON SPEKTRUM (Özel İkon 4-Renk Akışı — Light) */
+    [data-palette="ikon"][data-theme="light"] {
+      --bg: #F6F8FC;
+      --bg-glow-1: rgba(66, 133, 244, 0.12);
+      --bg-glow-2: rgba(234, 67, 53, 0.10);
+      --card: #FFFFFF;
+      --surface: #ECF1F8;
+      --surface-hover: #E0E8F4;
+      --fg: #161A22;
+      --fg-soft: #384152;
+      --muted: #647087;
+      --border: #DEE5F0;
+      --espresso: #1A202C;
+      --espresso-hover: #273042;
+      --espresso-fg: #FFFFFF;
+      --nav-bg: rgba(24, 30, 42, 0.95);
+      --nav-border: rgba(66, 133, 244, 0.34);
+      --gold: #4285F4;
+      --gold-strong: #2B6CE0;
+      --gold-fg: #FFFFFF;
+      --gold-soft: rgba(66, 133, 244, 0.13);
+      --sage: #34A853;
+      --sage-soft: rgba(52, 168, 83, 0.14);
+      --terra: #EA4335;
+      --terra-soft: rgba(234, 67, 53, 0.14);
+      --c1: #4285F4;
+      --c2: #34A853;
+      --c3: #FBBC05;
+      --c4: #EA4335;
+      --ribbon: linear-gradient(90deg, #4285F4, #34A853, #FBBC05, #EA4335);
+      --prog-a: linear-gradient(90deg, #4285F4, #34A853, #FBBC05);
+      --prog-b: linear-gradient(90deg, #34A853, #FBBC05, #EA4335);
+      --icon-ring: rgba(66, 133, 244, 0.45);
+      --icon-glow: rgba(66, 133, 244, 0.22);
+      --shadow: 0 10px 30px -12px rgba(22, 26, 34, 0.11), 0 2px 6px -2px rgba(22, 26, 34, 0.05);
+      --shadow-sm: 0 4px 14px -6px rgba(22, 26, 34, 0.09);
+    }
+
+    /* 0. İKON SPEKTRUM (Özel İkon 4-Renk Akışı — Dark) */
+    [data-palette="ikon"][data-theme="dark"] {
+      --bg: #10131A;
+      --bg-glow-1: rgba(66, 133, 244, 0.14);
+      --bg-glow-2: rgba(234, 67, 53, 0.11);
+      --card: #181C26;
+      --surface: #222836;
+      --surface-hover: #2B3345;
+      --fg: #F2F5FC;
+      --fg-soft: #CFD7E8;
+      --muted: #93A0BA;
+      --border: #2B3344;
+      --espresso: #202736;
+      --espresso-hover: #2A3347;
+      --espresso-fg: #FFFFFF;
+      --nav-bg: rgba(20, 24, 34, 0.96);
+      --nav-border: rgba(102, 157, 246, 0.35);
+      --gold: #669DF6;
+      --gold-strong: #8AB4F8;
+      --gold-fg: #0B1324;
+      --gold-soft: rgba(102, 157, 246, 0.16);
+      --sage: #57C975;
+      --sage-soft: rgba(87, 201, 117, 0.16);
+      --terra: #F26B5E;
+      --terra-soft: rgba(242, 107, 94, 0.16);
+      --c1: #669DF6;
+      --c2: #57C975;
+      --c3: #FBBC05;
+      --c4: #F26B5E;
+      --ribbon: linear-gradient(90deg, #669DF6, #57C975, #FBBC05, #F26B5E);
+      --prog-a: linear-gradient(90deg, #669DF6, #57C975, #FBBC05);
+      --prog-b: linear-gradient(90deg, #57C975, #FBBC05, #F26B5E);
+      --icon-ring: rgba(102, 157, 246, 0.55);
+      --icon-glow: rgba(102, 157, 246, 0.25);
+      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.62);
+      --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.48);
     }
 
     /* 2. KIRMIZI (İkon Kırmızısı #EA4335 & Beyaz — Light) */
     [data-palette="youtube"][data-theme="light"] {
       --bg: #F8F8F8;
-      --bg-glow-1: rgba(234, 67, 53, 0.11);
-      --bg-glow-2: rgba(15, 15, 15, 0.04);
+      --bg-glow-1: rgba(234, 67, 53, 0.12);
+      --bg-glow-2: rgba(251, 188, 5, 0.08);
       --card: #FFFFFF;
       --surface: #F2F2F2;
       --surface-hover: #E7E7E7;
@@ -99,7 +185,7 @@
       --espresso-hover: #2A2A2A;
       --espresso-fg: #FFFFFF;
       --nav-bg: rgba(20, 20, 20, 0.95);
-      --nav-border: rgba(234, 67, 53, 0.36);
+      --nav-border: rgba(234, 67, 53, 0.38);
       --gold: #EA4335;
       --gold-strong: #D33426;
       --gold-fg: #FFFFFF;
@@ -112,6 +198,11 @@
       --c2: #8C8C8C;
       --c3: #FBBC05;
       --c4: #34A853;
+      --ribbon: linear-gradient(90deg, #FBBC05, #EA4335);
+      --prog-a: linear-gradient(90deg, #FBBC05, #EA4335);
+      --prog-b: linear-gradient(90deg, #34A853, #EA4335);
+      --icon-ring: rgba(234, 67, 53, 0.50);
+      --icon-glow: rgba(234, 67, 53, 0.22);
       --shadow: 0 10px 28px -12px rgba(15, 15, 15, 0.12), 0 2px 6px -2px rgba(15, 15, 15, 0.05);
       --shadow-sm: 0 4px 14px -6px rgba(15, 15, 15, 0.09);
     }
@@ -120,7 +211,7 @@
     [data-palette="youtube"][data-theme="dark"] {
       --bg: #0F0F0F;
       --bg-glow-1: rgba(234, 67, 53, 0.14);
-      --bg-glow-2: rgba(255, 255, 255, 0.04);
+      --bg-glow-2: rgba(251, 188, 5, 0.07);
       --card: #1A1A1A;
       --surface: #252525;
       --surface-hover: #303030;
@@ -145,6 +236,11 @@
       --c2: #9A9A9A;
       --c3: #FBBC05;
       --c4: #57C975;
+      --ribbon: linear-gradient(90deg, #FBBC05, #F25C4F);
+      --prog-a: linear-gradient(90deg, #FBBC05, #F25C4F);
+      --prog-b: linear-gradient(90deg, #57C975, #F25C4F);
+      --icon-ring: rgba(242, 92, 79, 0.55);
+      --icon-glow: rgba(242, 92, 79, 0.26);
       --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
       --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
     }
@@ -178,6 +274,11 @@
       --c2: #7EA58E;
       --c3: #34A853;
       --c4: #FBBC05;
+      --ribbon: linear-gradient(90deg, #4285F4, #34A853, #FBBC05);
+      --prog-a: linear-gradient(90deg, #4285F4, #34A853);
+      --prog-b: linear-gradient(90deg, #34A853, #FBBC05);
+      --icon-ring: rgba(52, 168, 83, 0.50);
+      --icon-glow: rgba(52, 168, 83, 0.22);
       --shadow: 0 10px 28px -12px rgba(21, 41, 32, 0.12), 0 2px 6px -2px rgba(21, 41, 32, 0.05);
       --shadow-sm: 0 4px 14px -6px rgba(21, 41, 32, 0.09);
     }
@@ -210,7 +311,12 @@
       --c1: #4ECB71;
       --c2: #6D9681;
       --c3: #FBBC05;
-      --c4: #60A5FA;
+      --c4: #669DF6;
+      --ribbon: linear-gradient(90deg, #669DF6, #4ECB71, #FBBC05);
+      --prog-a: linear-gradient(90deg, #669DF6, #4ECB71);
+      --prog-b: linear-gradient(90deg, #4ECB71, #FBBC05);
+      --icon-ring: rgba(78, 203, 113, 0.52);
+      --icon-glow: rgba(78, 203, 113, 0.24);
       --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.58);
       --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
     }
@@ -244,6 +350,11 @@
       --c2: #8196B8;
       --c3: #FBBC05;
       --c4: #34A853;
+      --ribbon: linear-gradient(90deg, #4285F4, #34A853);
+      --prog-a: linear-gradient(90deg, #4285F4, #34A853);
+      --prog-b: linear-gradient(90deg, #4285F4, #FBBC05);
+      --icon-ring: rgba(66, 133, 244, 0.50);
+      --icon-glow: rgba(66, 133, 244, 0.22);
       --shadow: 0 10px 28px -12px rgba(18, 30, 54, 0.12), 0 2px 6px -2px rgba(18, 30, 54, 0.05);
       --shadow-sm: 0 4px 14px -6px rgba(18, 30, 54, 0.09);
     }
@@ -277,6 +388,11 @@
       --c2: #768EB5;
       --c3: #FBBC05;
       --c4: #57C975;
+      --ribbon: linear-gradient(90deg, #669DF6, #57C975);
+      --prog-a: linear-gradient(90deg, #669DF6, #57C975);
+      --prog-b: linear-gradient(90deg, #669DF6, #FBBC05);
+      --icon-ring: rgba(102, 157, 246, 0.55);
+      --icon-glow: rgba(102, 157, 246, 0.25);
       --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.62);
       --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.48);
     }
@@ -299,6 +415,18 @@
         radial-gradient(ellipse 80% 50% at 15% -5%, var(--bg-glow-1), transparent 65%),
         radial-gradient(ellipse 70% 55% at 90% 10%, var(--bg-glow-2), transparent 65%);
       background-attachment: fixed;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--ribbon);
+      z-index: 70;
+      pointer-events: none;
     }
 
     .serif { font-family: 'Fraunces', Georgia, serif; }
@@ -334,8 +462,8 @@
       justify-content: center;
       font-size: 26px;
       margin-bottom: 16px;
-      border: 1.5px solid rgba(229, 176, 59, 0.45);
-      box-shadow: var(--shadow-sm);
+      border: 1.5px solid var(--icon-ring);
+      box-shadow: 0 8px 22px -6px var(--icon-glow);
     }
     .lock-title { font-size: 24px; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.02em; }
     .lock-sub { font-size: 13px; color: var(--muted); margin: 0 0 22px; line-height: 1.5; }
@@ -399,12 +527,12 @@
       flex-shrink: 0;
       border-radius: 14px;
       background: var(--espresso);
-      border: 1.5px solid rgba(229, 176, 59, 0.5);
+      border: 1.5px solid var(--icon-ring);
       display: flex;
       align-items: center;
       justify-content: center;
       color: var(--gold);
-      box-shadow: var(--shadow-sm);
+      box-shadow: 0 6px 18px -4px var(--icon-glow);
     }
     .brand-title {
       font-size: 20px;
@@ -634,11 +762,11 @@
     .prog-fill {
       height: 100%;
       border-radius: 999px;
-      background: linear-gradient(90deg, var(--c2), var(--gold));
+      background: var(--prog-a);
       transition: width 0.5s ease;
     }
     .prog-fill.ayt {
-      background: linear-gradient(90deg, var(--sage), var(--gold));
+      background: var(--prog-b);
     }
     .journey-strip {
       display: flex;
@@ -996,6 +1124,9 @@
     <!-- Collapsible Theme & Mode Picker -->
     <div id="theme-drawer" class="theme-drawer hidden">
       <div class="swatch-row">
+        <button class="swatch-btn" data-pal="ikon" onclick="setPalette('ikon')">
+          <span class="swatch-dot" style="background:conic-gradient(#4285F4 0deg 90deg,#34A853 90deg 180deg,#FBBC05 180deg 270deg,#EA4335 270deg 360deg)"></span>✦ İkon
+        </button>
         <button class="swatch-btn" data-pal="coffee" onclick="setPalette('coffee')">
           <span class="swatch-dot" style="background:linear-gradient(135deg,#F5EFE6 50%,#FBBC05 50%)"></span>Kahve
         </button>
@@ -1139,6 +1270,7 @@ const STORAGE_KEY = "yks_pano_key_v1";
 const THEME_KEY = "yks_pano_theme_v1";
 const PALETTE_KEY = "yks_pano_palette_v1";
 const THEME_COLORS = {
+  "ikon:light": "#4285F4", "ikon:dark": "#10131A",
   "coffee:light": "#F5EFE6", "coffee:dark": "#17120F",
   "youtube:light": "#EA4335", "youtube:dark": "#0F0F0F",
   "forest:light": "#EEF5F0", "forest:dark": "#0D1611",
