@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#261D17" />
+  <meta name="theme-color" id="meta-theme-color" content="#EB1024" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="YKS Pano" />
@@ -15,7 +15,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
+    /* 1. KAHVE (Coffee — Light Default) */
+    :root, [data-palette="coffee"][data-theme="light"] {
       --bg: #F5EFE6;
       --bg-glow-1: rgba(217, 155, 38, 0.14);
       --bg-glow-2: rgba(166, 124, 82, 0.12);
@@ -29,6 +30,8 @@
       --espresso: #261D17;
       --espresso-hover: #362A22;
       --espresso-fg: #FAF5EE;
+      --nav-bg: rgba(38, 29, 23, 0.94);
+      --nav-border: rgba(229, 176, 59, 0.24);
       --gold: #E5B03B;
       --gold-strong: #C98E1D;
       --gold-fg: #231912;
@@ -47,7 +50,8 @@
       --radius-sm: 14px;
     }
 
-    [data-theme="dark"] {
+    /* 1. KAHVE (Coffee — Dark) */
+    [data-theme="dark"], [data-palette="coffee"][data-theme="dark"] {
       --bg: #17120F;
       --bg-glow-1: rgba(232, 174, 60, 0.10);
       --bg-glow-2: rgba(164, 114, 72, 0.09);
@@ -61,6 +65,8 @@
       --espresso: #2D231D;
       --espresso-hover: #3B2E26;
       --espresso-fg: #FAF5EE;
+      --nav-bg: rgba(31, 24, 20, 0.95);
+      --nav-border: rgba(235, 184, 68, 0.25);
       --gold: #EBB844;
       --gold-strong: #F2C45A;
       --gold-fg: #1F1610;
@@ -75,6 +81,204 @@
       --c4: #6FA984;
       --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
       --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* 2. KIRMIZI (YouTube Red & White — Light) */
+    [data-palette="youtube"][data-theme="light"] {
+      --bg: #F8F8F8;
+      --bg-glow-1: rgba(235, 16, 36, 0.09);
+      --bg-glow-2: rgba(15, 15, 15, 0.04);
+      --card: #FFFFFF;
+      --surface: #F1F1F1;
+      --surface-hover: #E6E6E6;
+      --fg: #0F0F0F;
+      --fg-soft: #333333;
+      --muted: #686868;
+      --border: #E5E5E5;
+      --espresso: #141414;
+      --espresso-hover: #262626;
+      --espresso-fg: #FFFFFF;
+      --nav-bg: rgba(18, 18, 18, 0.95);
+      --nav-border: rgba(235, 16, 36, 0.35);
+      --gold: #EB1024;
+      --gold-strong: #CC001E;
+      --gold-fg: #FFFFFF;
+      --gold-soft: rgba(235, 16, 36, 0.12);
+      --sage: #1E824C;
+      --sage-soft: rgba(30, 130, 76, 0.13);
+      --terra: #EB1024;
+      --terra-soft: rgba(235, 16, 36, 0.13);
+      --c1: #EB1024;
+      --c2: #8C8C8C;
+      --c3: #141414;
+      --c4: #1E824C;
+      --shadow: 0 10px 28px -12px rgba(15, 15, 15, 0.12), 0 2px 6px -2px rgba(15, 15, 15, 0.05);
+      --shadow-sm: 0 4px 14px -6px rgba(15, 15, 15, 0.09);
+    }
+
+    /* 2. KIRMIZI (YouTube Red & White — Dark) */
+    [data-palette="youtube"][data-theme="dark"] {
+      --bg: #0F0F0F;
+      --bg-glow-1: rgba(255, 34, 54, 0.13);
+      --bg-glow-2: rgba(255, 255, 255, 0.04);
+      --card: #1A1A1A;
+      --surface: #252525;
+      --surface-hover: #303030;
+      --fg: #F7F7F7;
+      --fg-soft: #DCDCDC;
+      --muted: #A0A0A0;
+      --border: #2E2E2E;
+      --espresso: #242424;
+      --espresso-hover: #323232;
+      --espresso-fg: #FFFFFF;
+      --nav-bg: rgba(20, 20, 20, 0.96);
+      --nav-border: rgba(255, 42, 60, 0.35);
+      --gold: #FF2A3C;
+      --gold-strong: #FF4D5D;
+      --gold-fg: #FFFFFF;
+      --gold-soft: rgba(255, 42, 60, 0.17);
+      --sage: #4ADE80;
+      --sage-soft: rgba(74, 222, 128, 0.15);
+      --terra: #FF4D5D;
+      --terra-soft: rgba(255, 77, 93, 0.16);
+      --c1: #FF2A3C;
+      --c2: #9A9A9A;
+      --c3: #F5F5F5;
+      --c4: #4ADE80;
+      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
+      --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 3. ORMAN (Matcha / Forest — Light) */
+    [data-palette="forest"][data-theme="light"] {
+      --bg: #EEF4F0;
+      --bg-glow-1: rgba(46, 139, 87, 0.13);
+      --bg-glow-2: rgba(108, 154, 126, 0.11);
+      --card: #FAFDFB;
+      --surface: #E1ECE5;
+      --surface-hover: #D4E3D9;
+      --fg: #152920;
+      --fg-soft: #2E4A3D;
+      --muted: #5C776A;
+      --border: #D2E1D7;
+      --espresso: #173327;
+      --espresso-hover: #214636;
+      --espresso-fg: #F4FBF6;
+      --nav-bg: rgba(23, 51, 39, 0.95);
+      --nav-border: rgba(82, 196, 136, 0.28);
+      --gold: #2E8B57;
+      --gold-strong: #236F45;
+      --gold-fg: #FFFFFF;
+      --gold-soft: rgba(46, 139, 87, 0.14);
+      --sage: #257A4B;
+      --sage-soft: rgba(37, 122, 75, 0.14);
+      --terra: #C65D3B;
+      --terra-soft: rgba(198, 93, 59, 0.14);
+      --c1: #173327;
+      --c2: #7EA58E;
+      --c3: #2E8B57;
+      --c4: #C65D3B;
+      --shadow: 0 10px 28px -12px rgba(21, 41, 32, 0.12), 0 2px 6px -2px rgba(21, 41, 32, 0.05);
+      --shadow-sm: 0 4px 14px -6px rgba(21, 41, 32, 0.09);
+    }
+
+    /* 3. ORMAN (Matcha / Forest — Dark) */
+    [data-palette="forest"][data-theme="dark"] {
+      --bg: #0D1612;
+      --bg-glow-1: rgba(73, 197, 130, 0.11);
+      --bg-glow-2: rgba(46, 139, 87, 0.09);
+      --card: #15221C;
+      --surface: #1E2F27;
+      --surface-hover: #273D33;
+      --fg: #ECF7F0;
+      --fg-soft: #C7DFD0;
+      --muted: #8AA898;
+      --border: #273B31;
+      --espresso: #1D3128;
+      --espresso-hover: #274236;
+      --espresso-fg: #EFFAF3;
+      --nav-bg: rgba(17, 30, 24, 0.96);
+      --nav-border: rgba(73, 197, 130, 0.30);
+      --gold: #49C582;
+      --gold-strong: #62D898;
+      --gold-fg: #0A1B12;
+      --gold-soft: rgba(73, 197, 130, 0.16);
+      --sage: #62D898;
+      --sage-soft: rgba(98, 216, 152, 0.16);
+      --terra: #E88263;
+      --terra-soft: rgba(232, 130, 99, 0.16);
+      --c1: #49C582;
+      --c2: #6D9681;
+      --c3: #E88263;
+      --c4: #9ADBB8;
+      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.58);
+      --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* 4. OKYANUS (Nordic Navy & Ice — Light) */
+    [data-palette="ocean"][data-theme="light"] {
+      --bg: #EFF3FA;
+      --bg-glow-1: rgba(37, 99, 235, 0.12);
+      --bg-glow-2: rgba(56, 189, 248, 0.10);
+      --card: #FFFFFF;
+      --surface: #E3EAF5;
+      --surface-hover: #D5E0F0;
+      --fg: #121E36;
+      --fg-soft: #314262;
+      --muted: #627494;
+      --border: #D6E0EE;
+      --espresso: #14223F;
+      --espresso-hover: #1E325B;
+      --espresso-fg: #F5F8FF;
+      --nav-bg: rgba(20, 34, 63, 0.95);
+      --nav-border: rgba(96, 165, 250, 0.28);
+      --gold: #2563EB;
+      --gold-strong: #1D4ED8;
+      --gold-fg: #FFFFFF;
+      --gold-soft: rgba(37, 99, 235, 0.13);
+      --sage: #0F8A6C;
+      --sage-soft: rgba(15, 138, 108, 0.13);
+      --terra: #D94E4E;
+      --terra-soft: rgba(217, 78, 78, 0.13);
+      --c1: #2563EB;
+      --c2: #8196B8;
+      --c3: #0EA5E9;
+      --c4: #0F8A6C;
+      --shadow: 0 10px 28px -12px rgba(18, 30, 54, 0.12), 0 2px 6px -2px rgba(18, 30, 54, 0.05);
+      --shadow-sm: 0 4px 14px -6px rgba(18, 30, 54, 0.09);
+    }
+
+    /* 4. OKYANUS (Nordic Navy & Ice — Dark) */
+    [data-palette="ocean"][data-theme="dark"] {
+      --bg: #0B1120;
+      --bg-glow-1: rgba(96, 165, 250, 0.13);
+      --bg-glow-2: rgba(56, 189, 248, 0.08);
+      --card: #131C31;
+      --surface: #1B2742;
+      --surface-hover: #243354;
+      --fg: #EEF4FF;
+      --fg-soft: #CBD7EE;
+      --muted: #8FA2C2;
+      --border: #253453;
+      --espresso: #1B2846;
+      --espresso-hover: #24355C;
+      --espresso-fg: #F5F8FF;
+      --nav-bg: rgba(15, 23, 42, 0.96);
+      --nav-border: rgba(96, 165, 250, 0.30);
+      --gold: #60A5FA;
+      --gold-strong: #7BB8FF;
+      --gold-fg: #081326;
+      --gold-soft: rgba(96, 165, 250, 0.16);
+      --sage: #34D399;
+      --sage-soft: rgba(52, 211, 153, 0.16);
+      --terra: #F87171;
+      --terra-soft: rgba(248, 113, 113, 0.16);
+      --c1: #60A5FA;
+      --c2: #768EB5;
+      --c3: #38BDF8;
+      --c4: #34D399;
+      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.62);
+      --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.48);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -272,18 +476,62 @@
       right: 12px;
       bottom: calc(10px + env(safe-area-inset-bottom));
       z-index: 40;
-      background: rgba(38, 29, 23, 0.94);
+      background: var(--nav-bg);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(229, 176, 59, 0.22);
+      border: 1px solid var(--nav-border);
       border-radius: 20px;
       padding: 6px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 4px;
-      box-shadow: 0 14px 36px -8px rgba(20, 13, 8, 0.45);
+      box-shadow: 0 14px 36px -8px rgba(10, 10, 10, 0.42);
     }
     @media (min-width: 768px) { .mobile-nav { display: none; } }
+
+    /* Theme Picker Drawer */
+    .theme-drawer {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .swatch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .swatch-btn[data-active="true"] {
+      border-color: var(--gold);
+      background: var(--card);
+      box-shadow: 0 0 0 2px var(--gold-soft);
+    }
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(0,0,0,0.12);
+      display: inline-block;
+      flex-shrink: 0;
+    }
 
     .mnav-btn {
       border: none;
@@ -642,10 +890,33 @@
         </div>
       </div>
       <div class="top-actions">
-        <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+        <button class="icon-btn" id="palette-btn" onclick="toggleThemeDrawer()" title="Temalar" aria-label="Temalar">🎨</button>
+        <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Açık / Koyu" aria-label="Açık / Koyu">◐</button>
         <button class="icon-btn hidden" id="lock-btn" onclick="lockApp()" title="Panoyu kilitle" aria-label="Panoyu kilitle">🔒</button>
       </div>
     </header>
+
+    <!-- Collapsible Theme & Mode Picker -->
+    <div id="theme-drawer" class="theme-drawer hidden">
+      <div class="swatch-row">
+        <button class="swatch-btn" data-pal="coffee" onclick="setPalette('coffee')">
+          <span class="swatch-dot" style="background:linear-gradient(135deg,#F5EFE6 50%,#E5B03B 50%)"></span>Kahve
+        </button>
+        <button class="swatch-btn" data-pal="youtube" onclick="setPalette('youtube')">
+          <span class="swatch-dot" style="background:linear-gradient(135deg,#FFFFFF 50%,#EB1024 50%)"></span>Kırmızı
+        </button>
+        <button class="swatch-btn" data-pal="forest" onclick="setPalette('forest')">
+          <span class="swatch-dot" style="background:linear-gradient(135deg,#EEF4F0 50%,#2E8B57 50%)"></span>Orman
+        </button>
+        <button class="swatch-btn" data-pal="ocean" onclick="setPalette('ocean')">
+          <span class="swatch-dot" style="background:linear-gradient(135deg,#EFF3FA 50%,#2563EB 50%)"></span>Okyanus
+        </button>
+      </div>
+      <div class="seg-group">
+        <button class="seg-btn" data-mode="light" onclick="setMode('light')">☀ Açık</button>
+        <button class="seg-btn" data-mode="dark" onclick="setMode('dark')">☾ Koyu</button>
+      </div>
+    </div>
 
     <!-- Desktop Tabs -->
     <nav class="desktop-nav" aria-label="Bölümler">
@@ -756,6 +1027,13 @@
 <script>
 const STORAGE_KEY = "yks_pano_key_v1";
 const THEME_KEY = "yks_pano_theme_v1";
+const PALETTE_KEY = "yks_pano_palette_v1";
+const THEME_COLORS = {
+  "coffee:light": "#F5EFE6", "coffee:dark": "#17120F",
+  "youtube:light": "#EB1024", "youtube:dark": "#0F0F0F",
+  "forest:light": "#EEF4F0", "forest:dark": "#0D1612",
+  "ocean:light": "#EFF3FA", "ocean:dark": "#0B1120"
+};
 let DATA = null;
 let state = { view: "HUB", season: "ALL", asc: true, selectedId: null, search: "" };
 
@@ -775,18 +1053,47 @@ function avg(arr) {
   return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
 }
 
-// Theme
+// Theme & Palette (4 themes × Light/Dark)
+function syncThemeUI() {
+  const pal = document.documentElement.getAttribute("data-palette") || "coffee";
+  const mode = document.documentElement.getAttribute("data-theme") || "light";
+  document.querySelectorAll("[data-pal]").forEach(el => {
+    el.dataset.active = (el.dataset.pal === pal);
+  });
+  document.querySelectorAll("[data-mode]").forEach(el => {
+    el.dataset.active = (el.dataset.mode === mode);
+  });
+  const meta = document.getElementById("meta-theme-color");
+  if (meta) meta.setAttribute("content", THEME_COLORS[`${pal}:${mode}`] || "#261D17");
+}
 function initTheme() {
-  const saved = localStorage.getItem(THEME_KEY);
+  const savedMode = localStorage.getItem(THEME_KEY);
   const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const theme = saved || (prefersDark ? "dark" : "light");
-  document.documentElement.setAttribute("data-theme", theme);
+  const mode = savedMode || (prefersDark ? "dark" : "light");
+  const pal = localStorage.getItem(PALETTE_KEY) || "coffee";
+  document.documentElement.setAttribute("data-palette", pal);
+  document.documentElement.setAttribute("data-theme", mode);
+  syncThemeUI();
+}
+function setPalette(pal) {
+  document.documentElement.setAttribute("data-palette", pal);
+  localStorage.setItem(PALETTE_KEY, pal);
+  syncThemeUI();
+  if (DATA) render();
+}
+function setMode(mode) {
+  document.documentElement.setAttribute("data-theme", mode);
+  localStorage.setItem(THEME_KEY, mode);
+  syncThemeUI();
+  if (DATA) render();
 }
 function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", cur);
-  localStorage.setItem(THEME_KEY, cur);
-  if (DATA) render();
+  setMode(cur);
+}
+function toggleThemeDrawer() {
+  document.getElementById("theme-drawer").classList.toggle("hidden");
+  syncThemeUI();
 }
 
 // AES-256-GCM Decryption (Web Crypto API)
