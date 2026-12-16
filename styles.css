@@ -586,7 +586,7 @@ body::before {
   box-shadow: 0 4px 12px -4px rgba(38, 29, 23, 0.35);
 }
 
-/* Mobile Bottom Floating Capsule Dock (auto-fits 4 or 5 tabs in 1 clean row) */
+/* Mobile Bottom Floating Capsule Dock (Draggable & Smooth Sliding) */
 .mobile-nav {
   position: fixed;
   left: 12px;
@@ -606,6 +606,27 @@ body::before {
   flex-wrap: nowrap;
   gap: 3px;
   box-shadow: 0 14px 36px -8px rgba(10, 10, 10, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mnav-indicator {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 0;
+  border-radius: 999px;
+  background: var(--gold);
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1), width 0.34s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform, width;
+}
+.mobile-nav.dragging .mnav-indicator {
+  transition: none;
+  filter: brightness(1.06);
 }
 @media (min-width: 768px) { .mobile-nav { display: none; } }
 
@@ -654,11 +675,13 @@ body::before {
 }
 
 .mnav-btn {
+  position: relative;
+  z-index: 1;
   flex: 1 1 0;
   min-width: 0;
   border: none;
   background: transparent;
-  color: rgba(250, 245, 238, 0.68);
+  color: rgba(250, 245, 238, 0.70);
   font-family: inherit;
   font-size: 10.5px;
   font-weight: 600;
@@ -673,14 +696,13 @@ body::before {
   white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.18s ease, color 0.18s ease;
+  transition: transform 0.14s ease, color 0.22s ease;
 }
-.mnav-btn:active { transform: scale(0.94); }
+.mnav-btn:active { transform: scale(0.95); }
 .mnav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
-.mnav-btn[data-active="true"] {
-  background: var(--gold);
+.mnav-btn[data-active="true"],
+.mnav-btn.drag-hover {
   color: var(--gold-fg);
-  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.35);
 }
 
 /* Cards & Grids */
@@ -1538,6 +1560,98 @@ tr:last-child td { border-bottom: none; }
   background: var(--card);
   border: 1px solid var(--border);
   color: var(--fg-soft);
+}
+
+/* Decluttered HUB Utility Bar & Collapsible Drive Shelf */
+.hub-util-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.hub-util-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+}
+.hub-util-btn:hover { background: var(--surface-hover); border-color: var(--gold); }
+.hub-util-btn:active { transform: scale(0.97); }
+.drive-accordion {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.drive-accordion summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.drive-accordion summary::-webkit-details-marker { display: none; }
+.drive-accordion[open] summary { border-bottom: 1px solid var(--border); }
+.drive-links-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+}
+.drive-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 12.5px;
+  transition: border-color 0.15s;
+}
+.drive-link-row:hover { border-color: var(--gold); }
+
+/* 2026 YÖK Atlas Devlet Tıp Reference Grid */
+.yok-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+@media (min-width: 768px) {
+  .yok-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.yok-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.yok-row.reached {
+  background: var(--sage-soft);
+  border-color: color-mix(in srgb, var(--sage) 40%, transparent);
 }
 
 /* Clean A4 PDF / Print Report */

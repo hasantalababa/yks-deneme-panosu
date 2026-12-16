@@ -204,6 +204,7 @@ function applyRoleUI() {
       ? `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`
       : `${DATA.profile.owner} · Hedef: Tıp (Sayısal)`;
   }
+  requestAnimationFrame(() => syncMobileNavIndicator(true));
 }
 
 async function tryUnlockFile(filePath, passphrase, storageKey, persist) {
@@ -427,6 +428,121 @@ async function copyTargetsForChat() {
   }
 }
 
+function getVisibleMobileNavBtns() {
+  const nav = document.getElementById("mobile-nav");
+  if (!nav) return [];
+  return [...nav.querySelectorAll(".mnav-btn")].filter(b => !b.classList.contains("hidden") && b.offsetWidth > 0);
+}
+
+function syncMobileNavIndicator(instant) {
+  const nav = document.getElementById("mobile-nav");
+  const ind = document.getElementById("mnav-indicator");
+  if (!nav || !ind || nav.classList.contains("hidden")) return;
+  const btns = getVisibleMobileNavBtns();
+  const active = btns.find(b => b.dataset.active === "true") || btns.find(b => b.dataset.view === "HUB") || btns[0];
+  if (!active) { ind.style.opacity = "0"; return; }
+  ind.style.opacity = "1";
+  if (instant) {
+    const prev = ind.style.transition;
+    ind.style.transition = "none";
+    ind.style.width = `${active.offsetWidth}px`;
+    ind.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+    ind.offsetHeight; // force reflow
+    ind.style.transition = prev || "";
+  } else {
+    ind.style.width = `${active.offsetWidth}px`;
+    ind.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+  }
+}
+
+let mobileNavDragBound = false;
+function initDraggableMobileNav() {
+  if (mobileNavDragBound) return;
+  const nav = document.getElementById("mobile-nav");
+  const ind = document.getElementById("mnav-indicator");
+  if (!nav || !ind) return;
+  mobileNavDragBound = true;
+
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let hoveredBtn = null;
+  let suppressClickUntil = 0;
+
+  const pickByClientX = (clientX) => {
+    const btns = getVisibleMobileNavBtns();
+    if (!btns.length) return null;
+    const navRect = nav.getBoundingClientRect();
+    const relX = clientX - navRect.left;
+    const first = btns[0], last = btns[btns.length - 1];
+    const pillW = first.offsetWidth;
+    const minLeft = first.offsetLeft;
+    const maxLeft = last.offsetLeft;
+    const targetLeft = Math.max(minLeft, Math.min(maxLeft, relX - pillW / 2));
+    ind.style.width = `${pillW}px`;
+    ind.style.transform = `translate3d(${targetLeft}px, 0, 0)`;
+
+    let nearest = btns[0], bestDist = Infinity;
+    for (const b of btns) {
+      const center = b.offsetLeft + b.offsetWidth / 2;
+      const d = Math.abs(relX - center);
+      if (d < bestDist) { bestDist = d; nearest = b; }
+    }
+    btns.forEach(b => b.classList.toggle("drag-hover", b === nearest));
+    return nearest;
+  };
+
+  nav.addEventListener("pointerdown", (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    hoveredBtn = null;
+    try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  nav.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    if (!moved && Math.abs(e.clientX - startX) > 6) {
+      moved = true;
+      nav.classList.add("dragging");
+      getVisibleMobileNavBtns().forEach(b => { b.dataset.active = "false"; });
+    }
+    if (moved) {
+      hoveredBtn = pickByClientX(e.clientX);
+    }
+  });
+
+  const endDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    nav.classList.remove("dragging");
+    const btns = getVisibleMobileNavBtns();
+    btns.forEach(b => b.classList.remove("drag-hover"));
+    if (moved) {
+      suppressClickUntil = Date.now() + 260;
+      const target = hoveredBtn || pickByClientX(e.clientX);
+      if (target && target.dataset.view) {
+        setView(target.dataset.view);
+      } else {
+        syncMobileNavIndicator(false);
+      }
+    }
+    moved = false;
+    hoveredBtn = null;
+  };
+
+  nav.addEventListener("pointerup", endDrag);
+  nav.addEventListener("pointercancel", endDrag);
+  nav.addEventListener("click", (e) => {
+    if (Date.now() < suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  window.addEventListener("resize", () => syncMobileNavIndicator(true));
+}
+
 function bootDashboard() {
   if (isRealOwner()) {
     mergeDraftsIntoData();
@@ -434,6 +550,7 @@ function bootDashboard() {
   }
   syncNetworkBadge();
   applyRoleUI();
+  initDraggableMobileNav();
 
   const tytCount = DATA.exams.filter(e => e.tur === "TYT").length;
   const aytCount = DATA.exams.filter(e => e.tur === "AYT").length;
@@ -444,6 +561,7 @@ function bootDashboard() {
   if (dCards) dCards.textContent = cardCount ? `Tekrar (${cardCount})` : "Tekrar";
   document.getElementById("footer-updated").textContent = `Güncelleme: ${DATA.updated_at} · ${DATA.exams.length} kayıt`;
   render();
+  requestAnimationFrame(() => syncMobileNavIndicator(true));
 }
 
 function setView(v) {
@@ -460,6 +578,7 @@ function setView(v) {
   document.getElementById("view-sim").classList.toggle("hidden", v !== "SIM");
   document.getElementById("view-osym").classList.toggle("hidden", v !== "OSYM");
   render();
+  requestAnimationFrame(() => syncMobileNavIndicator(false));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -753,119 +872,65 @@ function renderHub() {
     </section>
 
     <section class="card">
-      <div class="section-head">
+      <div class="section-head" style="margin-bottom:10px">
         <div>
-          <h2 class="section-title serif">Hızlı Erişim Üssü</h2>
-          <p class="section-sub">${isOwner() ? "YKS grafiklerin, resmî karnelerin ve şifre korumalı özel Drive klasörlerin" : "TYT/AYT gelişim grafikleri ve resmî YKS/MSÜ sınav arşivi"}</p>
+          <h2 class="section-title serif">Araçlar & Kısayollar</h2>
+          <p class="section-sub">${owner ? "Simülatör, tekrar kartları, paylaşım ve özel Drive klasörlerin" : "Rapor ve sınav arşivi kısayolları"}</p>
         </div>
       </div>
-      <div class="hub-pills">
-        <button class="hub-pill featured" onclick="setView('TYT')">
-          <div class="hub-pill-left">
-            <div class="hub-icon">📈</div>
-            <div style="min-width:0">
-              <div class="hub-title">TYT / MSÜ Gelişim Grafikleri</div>
-              <div class="hub-desc">${tytAll.length} sınav · 3 sezon zaman çizgisi & ders kırılımı</div>
-            </div>
-          </div>
-          <span class="hub-arrow">↗</span>
-        </button>
 
-        <button class="hub-pill" onclick="setView('AYT')">
-          <div class="hub-pill-left">
-            <div class="hub-icon">🎯</div>
-            <div style="min-width:0">
-              <div class="hub-title">AYT Sayısal Gelişim Grafikleri</div>
-              <div class="hub-desc">${aytAll.length} sınav · Mat, Fizik, Kimya, Biyoloji analizi</div>
-            </div>
-          </div>
-          <span class="hub-arrow">↗</span>
-        </button>
-
-        ${isOwner() && (DATA.flashcards || []).length ? `
-          <button class="hub-pill" onclick="setView('CARDS')">
-            <div class="hub-pill-left">
-              <div class="hub-icon">🧠</div>
-              <div style="min-width:0">
-                <div class="hub-title">Yanlış Soru Tekrar Kartları (${getPendingFcCount()} / ${DATA.flashcards.length})</div>
-                <div class="hub-desc">Ders bazlı flashcard, tuzak uyarıları & çevrimdışı tekrar</div>
-              </div>
-            </div>
-            <span class="hub-arrow">↗</span>
-          </button>
-        ` : ""}
-
-        ${isOwner() ? `
-          <button class="hub-pill" onclick="setView('SIM')">
+      ${owner ? `
+        <div class="hub-pills">
+          <button class="hub-pill featured" onclick="setView('SIM')">
             <div class="hub-pill-left">
               <div class="hub-icon">🩺</div>
               <div style="min-width:0">
-                <div class="hub-title">Tıp Hedefi Simülatörü & Net Kazancı Radarı 🔐</div>
-                <div class="hub-desc">İnteraktif Y-SAY puan/sıralama bandı + yanlış havuzu çapraz analizi</div>
+                <div class="hub-title">Devlet Tıp Simülatörü & Radar</div>
+                <div class="hub-desc">2026 YÖK Atlas verisi + en hızlı net kazancı</div>
               </div>
             </div>
             <span class="hub-arrow">↗</span>
           </button>
+
+          ${(DATA.flashcards || []).length ? `
+            <button class="hub-pill" onclick="setView('CARDS')">
+              <div class="hub-pill-left">
+                <div class="hub-icon">🧠</div>
+                <div style="min-width:0">
+                  <div class="hub-title">Yanlış Soru Tekrarı (${getPendingFcCount()}/${DATA.flashcards.length})</div>
+                  <div class="hub-desc">Ders bazlı flashcard & tuzak uyarıları</div>
+                </div>
+              </div>
+              <span class="hub-arrow">↗</span>
+            </button>
+          ` : ""}
+        </div>
+      ` : ""}
+
+      <div class="hub-util-bar">
+        <button type="button" class="hub-util-btn" onclick="printReport()">🖨️ A4 / PDF Rapor</button>
+        ${owner && DATA.share_url ? `
+          <button type="button" class="hub-util-btn" onclick="copyShareLink(this)">🔗 Paylaşım Linki</button>
+          <button type="button" class="hub-util-btn" onclick="toggleSharePreview(true)">👁️ Paylaşım Önizle</button>
         ` : ""}
-
-        <button class="hub-pill" onclick="setView('OSYM')">
-          <div class="hub-pill-left">
-            <div class="hub-icon">🏛️</div>
-            <div style="min-width:0">
-              <div class="hub-title">${isOwner() ? "Resmî ÖSYM, KPSS & DHBT" : "Resmî YKS & MSÜ Karneleri"}</div>
-              <div class="hub-desc">${isOwner() ? "YKS/MSÜ karneleri + ayrı KPSS & DHBT grafiği" : "2025–2026 resmî YKS & MSÜ sonuçları + tam arşiv"}</div>
-            </div>
-          </div>
-          <span class="hub-arrow">↗</span>
-        </button>
-
-        <button class="hub-pill" onclick="printReport()">
-          <div class="hub-pill-left">
-            <div class="hub-icon">🖨️</div>
-            <div style="min-width:0">
-              <div class="hub-title">A4 / PDF Hoca Raporu</div>
-              <div class="hub-desc">Tek tıkla temiz, yazdırılabilir YKS gelişim özeti</div>
-            </div>
-          </div>
-          <span class="hub-arrow">↗</span>
-        </button>
-
-        ${isOwner() && DATA.share_url ? `
-          <button class="hub-pill" onclick="copyShareLink(this.querySelector('.hub-title'))">
-            <div class="hub-pill-left">
-              <div class="hub-icon">🔗</div>
-              <div style="min-width:0">
-                <div class="hub-title">Hoca / Arkadaşla Paylaş</div>
-                <div class="hub-desc">Drive, KPSS/DHBT ve OBP gizli güvenli paylaşım linki kopyala</div>
-              </div>
-            </div>
-            <span class="hub-arrow">⧉</span>
-          </button>
-          <button class="hub-pill" onclick="toggleSharePreview(true)">
-            <div class="hub-pill-left">
-              <div class="hub-icon">👁️</div>
-              <div style="min-width:0">
-                <div class="hub-title">Paylaşım Önizleme</div>
-                <div class="hub-desc">Linki atmadan önce karşı tarafın tam olarak ne göreceğini kontrol et</div>
-              </div>
-            </div>
-            <span class="hub-arrow">↗</span>
-          </button>
-        ` : ""}
-
-        ${isOwner() ? DATA.links.map(l => `
-          <a class="hub-pill" href="${l.url}" target="_blank" rel="noopener noreferrer">
-            <div class="hub-pill-left">
-              <div class="hub-icon">${l.icon}</div>
-              <div style="min-width:0">
-                <div class="hub-title">${l.title} <span style="font-size:11px;opacity:0.7">🔐</span></div>
-                <div class="hub-desc">${l.desc}</div>
-              </div>
-            </div>
-            <span class="hub-arrow">↗</span>
-          </a>
-        `).join("") : ""}
       </div>
+
+      ${owner && DATA.links && DATA.links.length ? `
+        <details class="drive-accordion">
+          <summary>
+            <span>📂 Özel Google Drive Klasörleri (${DATA.links.length}) 🔐</span>
+            <span style="font-size:11px;color:var(--muted)">Aç / Kapat ▾</span>
+          </summary>
+          <div class="drive-links-list">
+            ${DATA.links.map(l => `
+              <a class="drive-link-row" href="${l.url}" target="_blank" rel="noopener noreferrer">
+                <span style="min-width:0"><b>${l.icon} ${l.title.replace("Google Drive — ", "")}</b> <span style="color:var(--muted);font-size:11.5px">· ${l.desc}</span></span>
+                <span style="flex-shrink:0">↗</span>
+              </a>
+            `).join("")}
+          </div>
+        </details>
+      ` : ""}
     </section>
   `;
 }
@@ -2119,7 +2184,21 @@ function getScaledTargets(tytTgt, aytTgt) {
   };
 }
 
-// 2026 YKS SAY calibrated score & ranking band estimator
+// Real 2026 YÖK Atlas Devlet Tıp Benchmarks (Sadece Devlet — Sıfır Vakıf/Özel!)
+const YOK_DEVLET_TIP_2026 = [
+  { name: "İÜ-Cerrahpaşa Tıp (İng.)", score: 542.97, rank: 728 },
+  { name: "Hacettepe Tıp (Türkçe)", score: 537.81, rank: 1586 },
+  { name: "İÜ-Cerrahpaşa Tıp (Türkçe)", score: 535.36, rank: 2067 },
+  { name: "İstanbul Üni. (Çapa) Tıp", score: 530.37, rank: 3392 },
+  { name: "Marmara Tıp (İng.)", score: 525.20, rank: 5101 },
+  { name: "İstanbul Medeniyet Tıp", score: 518.97, rank: 7888 },
+  { name: "Selçuk Üniversitesi Tıp", score: 514.43, rank: 10263 },
+  { name: "Necmettin Erbakan Üni. Tıp", score: 509.07, rank: 13482 },
+  { name: "Devlet Tıp Ortancası (100 prg.)", score: 506.61, rank: 15114 },
+  { name: "Ağrı İÇÜ Tıp (En Düşük Devlet)", score: 497.25, rank: 21679 }
+];
+
+// 2026 YÖK Atlas & ÖSYM SAY calibrated score & ranking estimator (Devlet Tıp odaklı)
 function computeSimOutcome(vals) {
   const tytNet = vals.tyt.tr + vals.tyt.sos + vals.tyt.mat + vals.tyt.fen;
   const aytNet = vals.ayt.mat + vals.ayt.fiz + vals.ayt.kim + vals.ayt.biy;
@@ -2131,13 +2210,32 @@ function computeSimOutcome(vals) {
   const obpAdd = getOwnerObpNum() * 0.12;
   const ySay = Math.min(560, ham + obpAdd);
 
-  // Calibrated piecewise log-linear anchor points (2025–2026 Y-SAY distribution)
+  // 22 verified 2026 YÖK Atlas / ÖSYM SAY placement anchor points
   const anchors = [
-    [555, 150], [540, 1100], [525, 3600], [515, 6200], [505, 10500],
-    [495, 15500], [485, 22000], [475, 30000], [460, 46000],
-    [440.23, 73117], [420, 108000], [390, 175000], [340, 320000], [260, 700000]
+    [559.70, 1],
+    [552.86, 65],
+    [542.97, 728],
+    [537.81, 1586],
+    [535.36, 2067],
+    [530.37, 3392],
+    [525.20, 5101],
+    [518.97, 7888],
+    [514.43, 10263],
+    [509.07, 13482],
+    [506.61, 15114],
+    [502.12, 18117],
+    [499.56, 20012],
+    [497.25, 21679],
+    [486.20, 30623],
+    [477.30, 38338],
+    [465.44, 49111],
+    [440.23, 73117],
+    [402.25, 114158],
+    [342.65, 170779],
+    [303.11, 302096],
+    [274.18, 406801]
   ];
-  let estRank = 700000;
+  let estRank = 450000;
   if (ySay >= anchors[0][0]) estRank = anchors[0][1];
   else {
     for (let i = 0; i < anchors.length - 1; i++) {
@@ -2150,30 +2248,51 @@ function computeSimOutcome(vals) {
     }
   }
 
-  let bandTitle = "Gelişim Bandı";
-  let bandSub = "Devlet Tıp sınırına (~485 Y-SAY) yaklaşıyorsun";
+  // Strictly Devlet Tıp 2026 YÖK Atlas cutoffs (lowest state med: 497.25 / 21,679)
+  let bandTitle = "";
+  let bandSub = "";
   let bandOk = false;
-  if (ySay >= 522) {
-    bandTitle = "🏛️ Zirve Tıp Bandı (İlk ~4.000)";
-    bandSub = "En üst devlet tıp fakülteleri menzilinde!";
+  if (ySay >= 530.37) {
+    bandTitle = "🏛️ Çapa / Cerrahpaşa Devlet Tıp Bandı (≤ 3.392)";
+    bandSub = "2026 YÖK Atlas'a göre en üst devlet tıp fakülteleri menzilinde!";
     bandOk = true;
-  } else if (ySay >= 496) {
-    bandTitle = "🩺 Hedef Tıp Rahat Bandı (İlk ~15.000)";
-    bandSub = "Güçlü devlet tıp fakülteleri rahatlıkla gelir!";
+  } else if (ySay >= 514.43) {
+    bandTitle = "🩺 Selçuk & Üst Devlet Tıp Bandı (≤ 10.263)";
+    bandSub = `Selçuk Tıp (514,43) ve Necmettin Erbakan (509,07) üstündesin · Çapa'ya +${fmtNum(530.37 - ySay)} puan.`;
     bandOk = true;
-  } else if (ySay >= 484) {
-    bandTitle = "✅ Devlet Tıp Bandı (İlk ~23.000)";
-    bandSub = "Tıp barajı aşıldı; +12 puanla üst tercihler açılır.";
+  } else if (ySay >= 509.07) {
+    bandTitle = "🩺 Necmettin Erbakan Devlet Tıp Bandı (≤ 13.482)";
+    bandSub = `NEÜ Tıp (509,07) tutuyor · Selçuk Tıp'a +${fmtNum(514.43 - ySay)} puan kaldı.`;
+    bandOk = true;
+  } else if (ySay >= 497.25) {
+    bandTitle = "✅ Devlet Tıp Sınırı Aşıldı (≤ 21.679 · 2026 YÖK Atlas)";
+    bandSub = `En düşük devlet tıp (Ağrı İÇÜ: 497,25) geçildi · NEÜ Tıp'a +${fmtNum(509.07 - ySay)} puan kaldı.`;
     bandOk = true;
   } else {
-    const gapPts = Math.max(0, 485 - ySay);
+    const gapPts = Math.max(0, 497.25 - ySay);
     const eqAyt = gapPts / 3.0;
-    bandTitle = `📈 Tıp Bandına +${fmtNum(gapPts)} Y-SAY Puanı`;
-    bandSub = `Yaklaşık +${fmtNum(eqAyt)} AYT neti (veya +${fmtNum(gapPts / 1.33)} TYT neti) ile Devlet Tıp bandına girilir.`;
+    bandTitle = `📈 En Düşük Devlet Tıp'a (497,25 · 21.679) +${fmtNum(gapPts)} Puan`;
+    bandSub = `Yaklaşık +${fmtNum(eqAyt)} AYT neti (veya +${fmtNum(gapPts / 1.33)} TYT neti) ile 2026 Devlet Tıp tabanına girilir.`;
     bandOk = false;
   }
 
   return { tytNet, aytNet, ham, obpAdd, ySay, estRank, bandTitle, bandSub, bandOk };
+}
+
+function renderYokRowsHtml(ySay) {
+  return YOK_DEVLET_TIP_2026.map(u => {
+    const ok = ySay >= u.score;
+    const diff = u.score - ySay;
+    return `
+      <div class="yok-row ${ok ? 'reached' : ''}">
+        <div style="min-width:0">
+          <div style="font-weight:700">${ok ? "✅ " : ""}${u.name}</div>
+          <div style="font-size:11px;color:var(--muted)" class="num">2026 YÖK Atlas: ${fmtNum(u.score)} puan · #${u.rank.toLocaleString("tr-TR")}</div>
+        </div>
+        <span class="tag ${ok ? 'sage' : ''} num" style="flex-shrink:0">${ok ? `+${fmtNum(ySay - u.score)}` : `-${fmtNum(diff)} puan`}</span>
+      </div>
+    `;
+  }).join("");
 }
 
 function updateSimLive() {
@@ -2189,6 +2308,8 @@ function updateSimLive() {
   setTxt("sim-band-sub", o.bandSub);
   const bar = document.getElementById("sim-band-bar");
   if (bar) bar.classList.toggle("warn", !o.bandOk);
+  const yokHost = document.getElementById("sim-yok-list");
+  if (yokHost) yokHost.innerHTML = renderYokRowsHtml(o.ySay);
 }
 
 function onSimSlide(group, key, rawVal) {
@@ -2206,10 +2327,12 @@ function applySimPreset(preset) {
     simVals = getCurrent26SubjectAvgs();
   } else if (preset === "TARGET") {
     simVals = getScaledTargets(DATA.targets.TYT, DATA.targets.AYT);
-  } else if (preset === "TIP_MID") {
-    simVals = getScaledTargets(100, 67);
-  } else if (preset === "TIP_TOP") {
-    simVals = getScaledTargets(108, 74);
+  } else if (preset === "DEVLET_MIN") {
+    simVals = getScaledTargets(98, 68);
+  } else if (preset === "DEVLET_MID") {
+    simVals = getScaledTargets(104, 71);
+  } else if (preset === "DEVLET_TOP") {
+    simVals = getScaledTargets(110, 75);
   } else if (preset === "YKS2026") {
     simVals = {
       tyt: { tr: 33.75, sos: 15, mat: 22.5, fen: 17.5 },
@@ -2307,8 +2430,8 @@ function renderSim() {
     <section class="sim-hero">
       <div class="section-head" style="margin-bottom:0">
         <div>
-          <h2 class="section-title serif">🩺 Tıp Hedefi Simülatörü 🔐</h2>
-          <p class="section-sub">${escHtml(DATA.profile.goal)} · OBP ${escHtml(DATA.profile.obp || "—")} · 2026 YKS kalibrasyonlu tahmini band</p>
+          <h2 class="section-title serif">🩺 Devlet Tıp Simülatörü (2026 YÖK Atlas) 🔐</h2>
+          <p class="section-sub">${escHtml(DATA.profile.goal)} · OBP ${escHtml(DATA.profile.obp || "—")} · Yalnızca 100 Devlet Tıp programı (728 – 21.679)</p>
         </div>
         <button type="button" class="mini-action" onclick="setView('HUB')">← Özet'e Dön</button>
       </div>
@@ -2316,8 +2439,9 @@ function renderSim() {
       <div class="chip-row">
         <button type="button" class="chip-btn" onclick="applySimPreset('CURRENT')">📊 2026–27 Güncel</button>
         <button type="button" class="chip-btn" onclick="applySimPreset('TARGET')">🎯 Hedefim (${fmtNum(DATA.targets.TYT)}/${fmtNum(DATA.targets.AYT)})</button>
-        <button type="button" class="chip-btn" onclick="applySimPreset('TIP_MID')">🩺 Tıp Rahat (100/67)</button>
-        <button type="button" class="chip-btn" onclick="applySimPreset('TIP_TOP')">🏛️ Zirve Tıp (108/74)</button>
+        <button type="button" class="chip-btn" onclick="applySimPreset('DEVLET_MIN')">🏥 Devlet Taban (98/68)</button>
+        <button type="button" class="chip-btn" onclick="applySimPreset('DEVLET_MID')">🩺 Selçuk/NEÜ (104/71)</button>
+        <button type="button" class="chip-btn" onclick="applySimPreset('DEVLET_TOP')">🏛️ Çapa/Cerrahpaşa (110/75)</button>
         <button type="button" class="chip-btn" onclick="applySimPreset('YKS2026')">📋 2026 YKS Gerçeğim</button>
       </div>
 
@@ -2328,9 +2452,9 @@ function renderSim() {
           <div class="sim-metric-s num" id="sim-ham">Ham ${fmtNum(o.ham)} + OBP ${fmtNum(o.obpAdd)}</div>
         </div>
         <div class="sim-metric">
-          <div class="sim-metric-l">Sıralama Bandı</div>
+          <div class="sim-metric-l">2026 YÖK Sıra Bandı</div>
           <div class="sim-metric-v num" id="sim-rank" style="color:var(--sage)">~${o.estRank.toLocaleString("tr-TR")}</div>
-          <div class="sim-metric-s">2026 YKS ölçeğinde tahmini</div>
+          <div class="sim-metric-s">2026 YÖK Atlas SAY ölçeği</div>
         </div>
         <div class="sim-metric">
           <div class="sim-metric-l">Simüle TYT</div>
@@ -2372,6 +2496,16 @@ function renderSim() {
         </div>
         ${sliderBlock("ayt", SIM_SPECS.AYT)}
       </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title serif">🏛️ 2026 YÖK Atlas Devlet Tıp Tabanları (Canlı Karşılaştırma)</h2>
+          <p class="section-sub">Yalnızca devlet üniversiteleri (genel kontenjan · vakıf/özel hariç) · Kaydırıcıyı oynattıkça anlık güncellenir</p>
+        </div>
+      </div>
+      <div id="sim-yok-list" class="yok-list">${renderYokRowsHtml(o.ySay)}</div>
     </section>
 
     <section class="card">

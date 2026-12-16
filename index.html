@@ -210,23 +210,24 @@
   <!-- Clean A4 Print / PDF Report Container -->
   <div id="print-report" class="print-only" aria-hidden="true"></div>
 
-  <!-- Mobile Bottom Navigation -->
+  <!-- Mobile Bottom Navigation (Draggable Sliding Capsule: Tekrar · TYT · Özet · AYT · ÖSYM) -->
   <nav id="mobile-nav" class="mobile-nav hidden" aria-label="Alt menü">
-    <button class="mnav-btn" data-view="HUB" data-active="true" onclick="setView('HUB')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
-      <span>Özet</span>
+    <div id="mnav-indicator" class="mnav-indicator" aria-hidden="true"></div>
+    <button class="mnav-btn owner-only" data-view="CARDS" data-active="false" onclick="setView('CARDS')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10"/><path d="M9 10h6"/><path d="M9 14h4"/></svg>
+      <span>Tekrar</span>
     </button>
     <button class="mnav-btn" data-view="TYT" data-active="false" onclick="setView('TYT')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-6"/></svg>
       <span>TYT</span>
     </button>
+    <button class="mnav-btn" data-view="HUB" data-active="true" onclick="setView('HUB')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+      <span>Özet</span>
+    </button>
     <button class="mnav-btn" data-view="AYT" data-active="false" onclick="setView('AYT')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
       <span>AYT</span>
-    </button>
-    <button class="mnav-btn owner-only" data-view="CARDS" data-active="false" onclick="setView('CARDS')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10"/><path d="M9 10h6"/><path d="M9 14h4"/></svg>
-      <span>Tekrar</span>
     </button>
     <button class="mnav-btn" data-view="OSYM" data-active="false" onclick="setView('OSYM')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>

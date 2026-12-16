@@ -1,4 +1,4 @@
-const CACHE_NAME = "yks-pano-v18";
+const CACHE_NAME = "yks-pano-v19";
 const ASSETS = [
   "./",
   "./index.html",
