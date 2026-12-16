@@ -1078,6 +1078,74 @@
       cursor: pointer;
     }
     .mini-action:hover { background: var(--surface-hover); }
+
+    /* Quick Exam Entry Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(10, 10, 12, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    @media (min-width: 640px) { .modal-backdrop { align-items: center; } }
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .f-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .f-label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    .f-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .f-input:focus { border-color: var(--gold); }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-primary {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--gold);
+      color: var(--gold-fg);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--surface);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .quick-status { font-size: 12px; font-weight: 600; color: var(--sage); min-height: 16px; text-align: center; }
   </style>
 </head>
 <body>
@@ -1115,7 +1183,8 @@
         </div>
       </div>
       <div class="top-actions">
-        <button class="icon-btn" id="palette-btn" onclick="toggleThemeDrawer()" title="Temalar" aria-label="Temalar">🎨</button>
+        <button class="icon-btn" id="add-btn" onclick="openQuickAdd()" title="Hızlı Deneme Ekle" aria-label="Hızlı Deneme Ekle" style="background:var(--gold);color:var(--gold-fg);border-color:transparent;font-weight:700;font-size:19px">+</button>
+        <button class="icon-btn" id="palette-btn" onclick="toggleThemeDrawer()" title="Temalar ve Araçlar" aria-label="Temalar ve Araçlar">🎨</button>
         <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Açık / Koyu" aria-label="Açık / Koyu">◐</button>
         <button class="icon-btn hidden" id="lock-btn" onclick="lockApp()" title="Panoyu kilitle" aria-label="Panoyu kilitle">🔒</button>
       </div>
@@ -1147,7 +1216,9 @@
       <div class="drawer-tools">
         <span id="build-badge">Durum: Çevrimiçi</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="mini-action" onclick="checkForUpdatesNow()">Güncellemeyi Kontrol Et</button>
+          <button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV (Excel)</button>
+          <button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON Yedek</button>
+          <button type="button" class="mini-action" onclick="checkForUpdatesNow()">Güncelle</button>
           <button type="button" class="mini-action" onclick="resetAppCache()">Önbelleği Sıfırla</button>
         </div>
       </div>
@@ -1258,6 +1329,64 @@
       <span>ÖSYM</span>
     </button>
   </nav>
+
+  <!-- Quick Mobile Exam Entry Modal -->
+  <div id="quick-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeQuickAdd()">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div>
+          <h2 id="quick-title" class="section-title serif">Hızlı Deneme Girişi</h2>
+          <p class="section-sub">Cihazda anlık grafikte gör + tek tıkla sohbete kopyala</p>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeQuickAdd()" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="seg-group" style="width:fit-content">
+        <button type="button" class="seg-btn" id="q-tur-tyt" data-active="true" onclick="setQuickTur('TYT')">TYT (120)</button>
+        <button type="button" class="seg-btn" id="q-tur-ayt" data-active="false" onclick="setQuickTur('AYT')">AYT Sayısal (80)</button>
+      </div>
+
+      <div class="field-grid">
+        <div class="f-group">
+          <label class="f-label" for="q-tarih">Tarih</label>
+          <input id="q-tarih" class="f-input num" type="date" />
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="q-yayin">Yayın</label>
+          <input id="q-yayin" class="f-input" type="text" placeholder="Örn: Özdebir, 3D..." />
+        </div>
+      </div>
+
+      <div class="f-group">
+        <label class="f-label" for="q-ad">Deneme Adı</label>
+        <input id="q-ad" class="f-input" type="text" placeholder="Örn: TG-3 Deneme" />
+      </div>
+
+      <div id="q-subjects" class="field-grid"></div>
+
+      <div class="field-grid">
+        <div class="f-group">
+          <label class="f-label" for="q-geo">Geometri (opsiyonel)</label>
+          <input id="q-geo" class="f-input num" type="number" step="0.25" placeholder="Örn: 8.5" />
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="q-toplam">Toplam Net (otomatik / elle)</label>
+          <input id="q-toplam" class="f-input num" type="number" step="0.25" placeholder="Örn: 92.5" style="font-weight:700" />
+        </div>
+      </div>
+
+      <div class="f-group">
+        <label class="f-label" for="q-not">Kısa Not (opsiyonel)</label>
+        <input id="q-not" class="f-input" type="text" placeholder="Örn: Süre yetti, biyoloji iyiydi" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" onclick="saveQuickDraft()">Grafikte Gör (Taslak)</button>
+        <button type="button" class="btn-secondary" onclick="copyQuickForChat()">📋 Sohbete Kopyala</button>
+      </div>
+      <div id="quick-status" class="quick-status"></div>
+    </div>
+  </div>
 
   <!-- Smart PWA Update Toast -->
   <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
@@ -1463,6 +1592,7 @@ async function handleUnlock(ev) {
 function lockApp() {
   localStorage.removeItem(STORAGE_KEY);
   DATA = null;
+  baseExams = null;
   document.getElementById("app").classList.add("hidden");
   document.getElementById("mobile-nav").classList.add("hidden");
   document.getElementById("lock-screen").classList.remove("hidden");
@@ -1528,6 +1658,8 @@ async function bootstrap() {
 }
 
 function bootDashboard() {
+  mergeDraftsIntoData();
+  syncNetworkBadge();
   const tytCount = DATA.exams.filter(e => e.tur === "TYT").length;
   const aytCount = DATA.exams.filter(e => e.tur === "AYT").length;
   document.getElementById("app-title").textContent = DATA.profile.title;
@@ -2144,9 +2276,13 @@ function renderOsymAndArchive() {
       <div class="section-head">
         <div>
           <h2 class="section-title serif">Tüm YKS / MSÜ Sınav Arşivi (${rows.length})</h2>
-          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye ara</p>
+          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye ara · Tek tıkla yedek al</p>
         </div>
-        <input class="search-box" type="search" placeholder="Örn: Özdebir, ÖSYM, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderOsymAndArchive()" />
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV</button>
+          <button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON</button>
+          <input class="search-box" type="search" placeholder="Örn: Özdebir, ÖSYM, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderOsymAndArchive()" />
+        </div>
       </div>
       <div class="tbl-wrap">
         <table>
@@ -2155,9 +2291,11 @@ function renderOsymAndArchive() {
             ${rows.map(d => `
               <tr>
                 <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
-                <td class="nowrap"><span class="tag ${d.osym ? 'terra' : (d.sezon==='2026-27' ? 'gold' : '')}">${d.tur}</span></td>
+                <td class="nowrap">
+                  <span class="tag ${d.draft ? 'sage' : (d.osym ? 'terra' : (d.sezon==='2026-27' ? 'gold' : ''))}">${d.draft ? 'Taslak ' : ''}${d.tur}</span>
+                </td>
                 <td>
-                  <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
+                  <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad} ${d.draft ? `<button type="button" class="mini-action" style="margin-left:6px;padding:2px 7px;font-size:10.5px" onclick="deleteLocalDraft('${d.id}')">Sil</button>` : ""}</div>
                   <div style="font-size:11px;color:var(--muted)">${d.ozet ? "Özet tablo (ders detayı yok)" : (d.tur === "TYT" ? `TR ${fmtNum(d.tr)} · SOS ${fmtNum(d.sos)} · MAT ${fmtNum(d.mat)} · FEN ${fmtNum(d.fen)}` : `MAT ${fmtNum(d.mat)} · FİZ ${fmtNum(d.fiz)} · KİM ${fmtNum(d.kim)} · BİY ${fmtNum(d.biy)}`)}</div>
                 </td>
                 <td class="r num" style="font-weight:700">${fmtNum(d.toplam)}</td>
@@ -2168,6 +2306,214 @@ function renderOsymAndArchive() {
       </div>
     </section>
   `;
+}
+
+// --- Stabilization #3: Mobile Quick Exam Entry (Local Drafts + Copy to Chat) ---
+const DRAFTS_KEY = "yks_pano_drafts_v1";
+let quickTur = "TYT";
+let baseExams = null;
+
+function loadDrafts() {
+  try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || "[]"); }
+  catch (_) { return []; }
+}
+function saveDrafts(arr) {
+  localStorage.setItem(DRAFTS_KEY, JSON.stringify(arr));
+}
+function mergeDraftsIntoData() {
+  if (!DATA) return;
+  if (!baseExams) baseExams = [...DATA.exams];
+  const drafts = loadDrafts().filter(dr => {
+    // Auto-hide local draft once permanently synced into data.enc.json
+    return !baseExams.some(be => be.tarih === dr.tarih && be.tur === dr.tur && Math.abs(be.toplam - dr.toplam) < 0.01 && be.yayin.toLowerCase() === dr.yayin.toLowerCase());
+  });
+  DATA.exams = [...baseExams, ...drafts].sort((a, b) => (a.tarih + a.id).localeCompare(b.tarih + b.id));
+}
+
+function renderQuickSubjectFields() {
+  const fields = quickTur === "TYT"
+    ? [
+        { id: "qs-tr", label: "Türkçe (40)" },
+        { id: "qs-sos", label: "Sosyal (20)" },
+        { id: "qs-mat", label: "Matematik (40)" },
+        { id: "qs-fen", label: "Fen (20)" }
+      ]
+    : [
+        { id: "qs-mat", label: "AYT Mat (40)" },
+        { id: "qs-fiz", label: "Fizik (14)" },
+        { id: "qs-kim", label: "Kimya (13)" },
+        { id: "qs-biy", label: "Biyoloji (13)" }
+      ];
+  document.getElementById("q-subjects").innerHTML = fields.map(f => `
+    <div class="f-group">
+      <label class="f-label" for="${f.id}">${f.label}</label>
+      <input id="${f.id}" class="f-input num" type="number" step="0.25" placeholder="Net" oninput="recalcQuickTotal()" />
+    </div>
+  `).join("");
+}
+
+function setQuickTur(t) {
+  quickTur = t;
+  document.getElementById("q-tur-tyt").dataset.active = (t === "TYT");
+  document.getElementById("q-tur-ayt").dataset.active = (t === "AYT");
+  renderQuickSubjectFields();
+  document.getElementById("q-toplam").value = "";
+}
+
+function recalcQuickTotal() {
+  const ids = quickTur === "TYT" ? ["qs-tr", "qs-sos", "qs-mat", "qs-fen"] : ["qs-mat", "qs-fiz", "qs-kim", "qs-biy"];
+  let sum = 0, any = false;
+  for (const id of ids) {
+    const v = parseFloat(document.getElementById(id)?.value);
+    if (!Number.isNaN(v)) { sum += v; any = true; }
+  }
+  if (any) document.getElementById("q-toplam").value = (Math.round(sum * 100) / 100).toString();
+}
+
+function openQuickAdd() {
+  document.getElementById("q-tarih").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("q-yayin").value = "";
+  document.getElementById("q-ad").value = "";
+  document.getElementById("q-geo").value = "";
+  document.getElementById("q-toplam").value = "";
+  document.getElementById("q-not").value = "";
+  document.getElementById("quick-status").textContent = "";
+  setQuickTur(state.view === "AYT" ? "AYT" : "TYT");
+  document.getElementById("quick-modal").classList.remove("hidden");
+}
+
+function closeQuickAdd() {
+  document.getElementById("quick-modal").classList.add("hidden");
+}
+
+function readQuickForm() {
+  const tarih = document.getElementById("q-tarih").value || new Date().toISOString().slice(0, 10);
+  const yayin = (document.getElementById("q-yayin").value || "Genel").trim();
+  const ad = (document.getElementById("q-ad").value || `${quickTur} Denemesi`).trim();
+  const notlar = (document.getElementById("q-not").value || "").trim();
+  const geoRaw = parseFloat(document.getElementById("q-geo").value);
+  const geo = Number.isNaN(geoRaw) ? null : geoRaw;
+  const numOf = id => { const v = parseFloat(document.getElementById(id)?.value); return Number.isNaN(v) ? null : v; };
+
+  let toplam = parseFloat(document.getElementById("q-toplam").value);
+  const rec = {
+    id: "TASLAK-" + Date.now().toString(36),
+    tarih,
+    sezon: tarih >= "2026-08-01" ? "2026-27" : (tarih >= "2025-07-01" ? "2025-26" : "2024-25"),
+    tur: quickTur,
+    yayin,
+    ad,
+    geo,
+    osym: false,
+    draft: true,
+    rank: "Yerel Taslak",
+    alt: notlar || "Telefondan hızlı taslak girişi"
+  };
+
+  if (quickTur === "TYT") {
+    rec.tr = numOf("qs-tr"); rec.sos = numOf("qs-sos"); rec.mat = numOf("qs-mat"); rec.fen = numOf("qs-fen");
+    const hasSub = [rec.tr, rec.sos, rec.mat, rec.fen].some(x => x !== null);
+    rec.ozet = !hasSub;
+    if (Number.isNaN(toplam) && hasSub) toplam = (rec.tr || 0) + (rec.sos || 0) + (rec.mat || 0) + (rec.fen || 0);
+  } else {
+    rec.mat = numOf("qs-mat"); rec.fiz = numOf("qs-fiz"); rec.kim = numOf("qs-kim"); rec.biy = numOf("qs-biy");
+    const hasSub = [rec.mat, rec.fiz, rec.kim, rec.biy].some(x => x !== null);
+    rec.ozet = !hasSub;
+    if (Number.isNaN(toplam) && hasSub) toplam = (rec.mat || 0) + (rec.fiz || 0) + (rec.kim || 0) + (rec.biy || 0);
+  }
+  if (Number.isNaN(toplam)) return null;
+  rec.toplam = Math.round(toplam * 100) / 100;
+  return rec;
+}
+
+function saveQuickDraft() {
+  const st = document.getElementById("quick-status");
+  const rec = readQuickForm();
+  if (!rec) {
+    st.style.color = "var(--terra)";
+    st.textContent = "En azından toplam net veya ders neti girmelisin.";
+    return;
+  }
+  const drafts = loadDrafts();
+  drafts.push(rec);
+  saveDrafts(drafts);
+  mergeDraftsIntoData();
+  bootDashboard();
+  setView(rec.tur);
+  st.style.color = "var(--sage)";
+  st.textContent = "✓ Taslak grafiğe eklendi! Kalıcı kayıt için 'Sohbete Kopyala' diyebilirsin.";
+}
+
+async function copyQuickForChat() {
+  const st = document.getElementById("quick-status");
+  const rec = readQuickForm();
+  if (!rec) {
+    st.style.color = "var(--terra)";
+    st.textContent = "Kopyalamak için önce net bilgisi gir.";
+    return;
+  }
+  const dersLine = rec.ozet
+    ? `Toplam Net: ${rec.toplam}`
+    : (rec.tur === "TYT"
+        ? `Türkçe: ${rec.tr ?? "-"}, Sosyal: ${rec.sos ?? "-"}, Mat: ${rec.mat ?? "-"}${rec.geo !== null ? ` (Geo: ${rec.geo})` : ""}, Fen: ${rec.fen ?? "-"} → Toplam: ${rec.toplam}`
+        : `Mat: ${rec.mat ?? "-"}${rec.geo !== null ? ` (Geo: ${rec.geo})` : ""}, Fizik: ${rec.fiz ?? "-"}, Kimya: ${rec.kim ?? "-"}, Biyo: ${rec.biy ?? "-"} → Toplam: ${rec.toplam}`);
+  const msg = `deneme ekle — ${rec.tarih} | ${rec.tur} | ${rec.yayin} ${rec.ad} | ${dersLine}${rec.alt && rec.alt !== "Telefondan hızlı taslak girişi" ? ` | Not: ${rec.alt}` : ""}`;
+  try {
+    await navigator.clipboard.writeText(msg);
+    st.style.color = "var(--sage)";
+    st.textContent = "✓ Panoya kopyalandı! Sohbete yapıştırıp gönderdiğinde kalıcı kaydedilir.";
+  } catch (_) {
+    prompt("Kopyalamak için seç:", msg);
+  }
+}
+
+function deleteLocalDraft(id) {
+  const next = loadDrafts().filter(d => d.id !== id);
+  saveDrafts(next);
+  mergeDraftsIntoData();
+  bootDashboard();
+}
+
+// --- Stabilization #4: One-Tap Backup Export (UTF-8 Excel CSV & Full JSON) ---
+function triggerDownload(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportCSV() {
+  if (!DATA) return;
+  const cols = ["ID", "Tarih", "Sezon", "Tur", "Yayin", "Ad", "ToplamNet", "TYT_TR", "TYT_SOS", "MAT", "Geo", "TYT_FEN", "AYT_FIZ", "AYT_KIM", "AYT_BIY", "Siralama", "Not"];
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [cols.join(";")];
+  for (const e of DATA.exams) {
+    lines.push([
+      e.id, e.tarih, e.sezon, e.tur, e.yayin, e.ad, e.toplam,
+      e.tr ?? "", e.sos ?? "", e.mat ?? "", e.geo ?? "", e.fen ?? "",
+      e.fiz ?? "", e.kim ?? "", e.biy ?? "", e.rank ?? "", e.alt ?? ""
+    ].map(esc).join(";"));
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  triggerDownload(`yks-deneme-yedek-${day}.csv`, "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
+}
+
+function exportJSON() {
+  if (!DATA) return;
+  const day = new Date().toISOString().slice(0, 10);
+  const out = {
+    exported_at: new Date().toISOString(),
+    profile: DATA.profile,
+    targets: DATA.targets,
+    osym_official: DATA.osym_official,
+    exams: DATA.exams
+  };
+  triggerDownload(`yks-deneme-yedek-${day}.json`, JSON.stringify(out, null, 2), "application/json;charset=utf-8");
 }
 
 function render() {
