@@ -1,5 +1,5 @@
 const STORAGE_KEY = "yks_pano_key_v1";
-const THEME_KEY = "yks_pano_theme_v1";
+const THEME_KEY = "yks_pano_theme_v2";
 const PALETTE_KEY = "yks_pano_palette_v2";
 const THEME_COLORS = {
   "ikon:light": "#4285F4", "ikon:dark": "#10131A",
@@ -127,8 +127,7 @@ function syncThemeUI() {
 }
 function initTheme() {
   const savedMode = localStorage.getItem(THEME_KEY);
-  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const mode = savedMode || (prefersDark ? "dark" : "light");
+  const mode = savedMode || "light";
   const pal = localStorage.getItem(PALETTE_KEY) || "ikon";
   document.documentElement.setAttribute("data-palette", pal);
   document.documentElement.setAttribute("data-theme", mode);
