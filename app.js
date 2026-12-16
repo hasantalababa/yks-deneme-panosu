@@ -501,6 +501,159 @@ function getFiltered(tur) {
   });
 }
 
+// --- 2027 YKS (TYT) Countdown & Verified Sahih Ayet/Hadis Motivation (Visible to All) ---
+const TYT_2027_TARGET = new Date("2027-06-19T10:15:00+03:00");
+const TYT_SEASON_START = new Date("2026-09-01T00:00:00+03:00");
+let spiritCat = "ALL";
+let spiritOffset = 0;
+
+const SAHIH_MOTIVATION = [
+  // 1. İlim & Gayret
+  { cat: "İlim", type: "Ayet-i Kerîme", text: "«Rabbim! İlmimi artır.»", source: "Kur'an-ı Kerim · Tâhâ, 20/114" },
+  { cat: "İlim", type: "Ayet-i Kerîme", text: "«De ki: Hiç bilenlerle bilmeyenler bir olur mu? Ancak akıl sahipleri öğüt alır.»", source: "Kur'an-ı Kerim · Zümer, 39/9" },
+  { cat: "İlim", type: "Ayet-i Kerîme", text: "«Bilsin ki insan için kendi çalışmasından başka bir şey yoktur. Ve çalışması da ileride görülecektir.»", source: "Kur'an-ı Kerim · Necm, 53/39–40" },
+  { cat: "İlim", type: "Sahih Hadis", text: "«Kim ilim elde etmek için bir yola girerse, Allah ona cennete giden yolu kolaylaştırır.»", source: "Sahîh-i Müslim, Zikir 38" },
+  { cat: "İlim", type: "Sahih Hadis", text: "«Allah'ım! Senden faydalı ilim, temiz rızık ve kabul olunmuş amel isterim.»", source: "İbn Mâce, İkâmet 32 (Sahih)" },
+  { cat: "İlim", type: "Sahih Hadis", text: "«Allah kimin hakkında hayır dilerse ona dinde derin anlayış (fıkıh) verir.»", source: "Sahîh-i Buhârî, İlim 10 · Müslim, İmâre 175" },
+  { cat: "İlim", type: "Ayet-i Kerîme", text: "«Allah, içinizden iman edenlerin ve kendilerine ilim verilenlerin derecelerini yükseltir.»", source: "Kur'an-ı Kerim · Mücâdele, 58/11" },
+  { cat: "İlim", type: "Sahih Hadis", text: "«Allah'ım! Bana öğrettiklerinle beni faydalandır, bana fayda verecek ilmi öğret ve ilmimi artır.»", source: "Tirmizî, Deavât 128 (Sahih)" },
+
+  // 2. Aile, Anne-Baba & Evlat Duaları
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbimiz! Bize eşlerimizden ve nesillerimizden göz aydınlığı lütfet; bizi takvâ sahiplerine önder eyle.»", source: "Kur'an-ı Kerim · Furkân, 25/74" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Küçüklüğümde beni merhametle yetiştirdikleri gibi, sen de anne ve babama merhamet et.»", source: "Kur'an-ı Kerim · İsrâ, 17/24" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Beni ve soyumdan gelecekleri namazı dosdoğru kılanlardan eyle. Rabbimiz, duamı kabul buyur! Rabbimiz, hesap günü beni, anne-babamı ve tüm müminleri bağışla.»", source: "Kur'an-ı Kerim · İbrâhim, 14/40–41" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Bana ve anne-babama verdiğin nimete şükretmemi, hoşnut olacağın salih amel işlememi nasip et; soyumu da benim için ıslah eyle.»", source: "Kur'an-ı Kerim · Ahkâf, 46/15" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Bana katından temiz bir nesil bağışla. Şüphesiz sen duayı hakkıyla işitensin.»", source: "Kur'an-ı Kerim · Âl-i İmrân, 3/38" },
+  { cat: "Aile & Dua", type: "Sahih Hadis", text: "«İnsan öldüğünde üç şey dışında amel defteri kapanır: kesintisiz sadaka (sadaka-i câriye), kendisinden faydalanılan ilim ve kendisine dua eden salih evlat.»", source: "Sahîh-i Müslim, Vasiyyet 14" },
+  { cat: "Aile & Dua", type: "Sahih Hadis", text: "«Sizin en hayırlınız, ailesine karşı en hayırlı olanınızdır.»", source: "Tirmizî, Menâkıb 63 (Sahih)" },
+
+  // 3. Şifa Niyeti & İnsanlığa Fayda (Tıp)
+  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", text: "«Kim bir canı kurtarırsa, bütün insanları kurtarmış gibi olur.»", source: "Kur'an-ı Kerim · Mâide, 5/32" },
+  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", text: "«Hastalandığım zaman bana şifa veren O'dur.»", source: "Kur'an-ı Kerim · Şuarâ, 26/80" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Allah indirdiği her derdin mutlaka devasını da indirmiştir.»", source: "Sahîh-i Buhârî, Tıb 1" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Kim bir müminin dünya sıkıntılarından birini giderirse, Allah da onun kıyamet günü sıkıntılarından birini giderir. Kul kardeşinin yardımında olduğu sürece Allah da o kulun yardımcısıdır.»", source: "Sahîh-i Müslim, Zikir 38" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Merhamet edenlere Rahmân da merhamet eder. Siz yeryüzündekilere merhamet edin ki göktekiler de size merhamet etsin.»", source: "Ebû Dâvûd, Edeb 58 · Tirmizî, Birr 16 (Sahih)" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Ey insanların Rabbi! Sıkıntıyı gider, şifa ver; şifa veren ancak sensin. Senin şifandan başka şifa yoktur; geride hiçbir hastalık bırakmayan bir şifa ihsan eyle.»", source: "Sahîh-i Buhârî, Merdâ 20 · Müslim, Selâm 46" },
+  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", text: "«Biz Kur'an'dan, iman edenler için şifa ve rahmet olan şeyler indiriyoruz.»", source: "Kur'an-ı Kerim · İsrâ, 17/82" },
+
+  // 4. Sabır, Tevekkül & Sekînet
+  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Şüphesiz zorlukla beraber bir kolaylık vardır. Gerçekten zorlukla beraber bir kolaylık vardır.»", source: "Kur'an-ı Kerim · İnşirâh, 94/5–6" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Allah hiçbir kimseyi gücünün yetmeyeceği bir şeyle yükümlü tutmaz.»", source: "Kur'an-ı Kerim · Bakara, 2/286" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Bilesiniz ki kalpler ancak Allah'ı anmakla huzur bulur.»", source: "Kur'an-ı Kerim · Ra'd, 13/28" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Kim Allah'a tevekkül ederse, O kendisine yeter.»", source: "Kur'an-ı Kerim · Talâk, 65/3" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Bir işe karar verdiğin zaman artık Allah'a dayanıp güven; çünkü Allah kendisine tevekkül edenleri sever.»", source: "Kur'an-ı Kerim · Âl-i İmrân, 3/159" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Ey iman edenler! Sabır ve namazla yardım dileyin. Şüphesiz Allah sabredenlerle beraberdir.»", source: "Kur'an-ı Kerim · Bakara, 2/153" },
+  { cat: "Sabır", type: "Sahih Hadis", text: "«Müminin hâli ne hoştur! Her işi kendisi için hayırdır: Bolluğa kavuşursa şükreder hayır olur, darlığa düşerse sabreder yine hayır olur.»", source: "Sahîh-i Müslim, Zühd 64" },
+  { cat: "Sabır", type: "Sahih Hadis", text: "«Sana fayda verecek şeye gayret göster, Allah'tan yardım dile ve acizliğe düşme.»", source: "Sahîh-i Müslim, Kader 34" },
+
+  // 5. Vakit Bereketi & İstikrar
+  { cat: "Vakit", type: "Sahih Hadis", text: "«Allah'a en sevimli amel, az da olsa devamlı yapılandır.»", source: "Sahîh-i Buhârî, Rikâk 18 · Müslim, Müsâfirîn 218" },
+  { cat: "Vakit", type: "Sahih Hadis", text: "«İki nimet vardır ki insanların çoğu bunlar hususunda aldanmıştır: sağlık ve boş vakit.»", source: "Sahîh-i Buhârî, Rikâk 1" },
+  { cat: "Vakit", type: "Sahih Hadis", text: "«Ameller ancak niyetlere göredir; herkese niyet ettiği şeyin karşılığı vardır.»", source: "Sahîh-i Buhârî, Bed'ü'l-Vahy 1 · Müslim, İmâre 155" },
+  { cat: "Vakit", type: "Ayet-i Kerîme", text: "«Bizim uğrumuzda cihad (gayret) edenlere gelince, elbette onlara yollarımızı gösteririz.»", source: "Kur'an-ı Kerim · Ankebût, 29/69" },
+  { cat: "Vakit", type: "Ayet-i Kerîme", text: "«Rabbim! Gireceğim yere doğrulukla girmemi, çıkacağım yerden doğrulukla çıkmamı sağla ve bana katından yardımcı bir güç ver.»", source: "Kur'an-ı Kerim · İsrâ, 17/80" },
+  { cat: "Vakit", type: "Ayet-i Kerîme", text: "«Asra yemin olsun ki insan gerçekten ziyandadır. Ancak iman edip salih amel işleyenler, birbirlerine hakkı ve sabrı tavsiye edenler müstesna.»", source: "Kur'an-ı Kerim · Asr, 103/1–3" }
+];
+
+function getTytCountdownData() {
+  const now = new Date();
+  const diffMs = TYT_2027_TARGET.getTime() - now.getTime();
+  const totalSpan = TYT_2027_TARGET.getTime() - TYT_SEASON_START.getTime();
+  const elapsed = Math.max(0, Math.min(totalSpan, now.getTime() - TYT_SEASON_START.getTime()));
+  const pct = Math.max(0, Math.min(100, Math.round((elapsed / totalSpan) * 100)));
+  if (diffMs <= 0) {
+    return { done: true, days: 0, hours: 0, mins: 0, pct: 100 };
+  }
+  const totalMins = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMins / (60 * 24));
+  const hours = Math.floor((totalMins % (60 * 24)) / 60);
+  const mins = totalMins % 60;
+  return { done: false, days, hours, mins, pct };
+}
+
+function renderTytCountdownHtml() {
+  const cd = getTytCountdownData();
+  return `
+    <section class="countdown-card" id="tyt-countdown-card">
+      <div class="countdown-top">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+            <span class="tag gold">⏳ 2027 YKS · TYT Sayacı</span>
+            <span style="font-size:11.5px;color:var(--muted)" class="num">19 Haziran 2027 Cumartesi · 10:15</span>
+          </div>
+          <div class="countdown-days-wrap">
+            <span class="countdown-days num" id="cd-days">${cd.done ? "Bugün!" : cd.days}</span>
+            ${cd.done ? "" : `<span class="countdown-unit">gün kaldı</span>`}
+          </div>
+        </div>
+        ${cd.done ? "" : `<div class="countdown-subtime num" id="cd-subtime">${cd.hours} saat · ${cd.mins} dk</div>`}
+      </div>
+      <div class="prog-track" style="height:6px"><div class="prog-fill" style="width:${cd.pct}%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)" class="num">
+        <span>ÖSYM 2027 Resmî Takvimi</span>
+        <span>Sezon ilerlemesi: <b>%${cd.pct}</b></span>
+      </div>
+    </section>
+  `;
+}
+
+function getActiveSpiritItem() {
+  const pool = spiritCat === "ALL" ? SAHIH_MOTIVATION : SAHIH_MOTIVATION.filter(x => x.cat === spiritCat);
+  if (!pool.length) return SAHIH_MOTIVATION[0];
+  // Rotates automatically every 2 days (Turkey UTC+3 day index)
+  const trDayIdx = Math.floor((Date.now() + 3 * 3600000) / 86400000);
+  const twoDaySlot = Math.floor(trDayIdx / 2);
+  const idx = ((twoDaySlot + spiritOffset) % pool.length + pool.length) % pool.length;
+  return pool[idx];
+}
+
+function renderSpiritCardHtml() {
+  const item = getActiveSpiritItem();
+  const cats = ["ALL", "İlim", "Aile & Dua", "Şifa & Fayda", "Sabır", "Vakit"];
+  return `
+    <section class="spirit-card" id="spirit-card-host">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span class="tag sage">🌿 ${escHtml(item.cat)}</span>
+          <span class="tag">${escHtml(item.type)}</span>
+        </div>
+        <button type="button" class="mini-action" onclick="nextSpiritCard()">↻ Başka Gör</button>
+      </div>
+      <div class="spirit-quote serif">${escHtml(item.text)}</div>
+      <div class="spirit-foot">
+        <span class="spirit-source">📖 ${escHtml(item.source)}</span>
+        <div class="chip-row">
+          ${cats.map(c => `<button type="button" class="chip-btn" style="padding:3px 8px;font-size:10.5px" data-active="${spiritCat===c}" onclick="setSpiritCat('${c}')">${c === "ALL" ? "Tümü" : c}</button>`).join("")}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function nextSpiritCard() {
+  spiritOffset += 1;
+  const el = document.getElementById("spirit-card-host");
+  if (el) el.outerHTML = renderSpiritCardHtml();
+}
+
+function setSpiritCat(cat) {
+  spiritCat = cat;
+  spiritOffset = 0;
+  const el = document.getElementById("spirit-card-host");
+  if (el) el.outerHTML = renderSpiritCardHtml();
+}
+
+setInterval(() => {
+  const daysEl = document.getElementById("cd-days");
+  const subEl = document.getElementById("cd-subtime");
+  if (!daysEl) return;
+  const cd = getTytCountdownData();
+  if (!cd.done) {
+    daysEl.textContent = String(cd.days);
+    if (subEl) subEl.textContent = `${cd.hours} saat · ${cd.mins} dk`;
+  }
+}, 60000);
+
 function renderHub() {
   const box = document.getElementById("view-hub");
   const tytAll = DATA.exams.filter(e => e.tur === "TYT");
@@ -522,6 +675,9 @@ function renderHub() {
 
   const owner = isOwner();
   box.innerHTML = `
+    ${renderTytCountdownHtml()}
+    ${renderSpiritCardHtml()}
+
     <section class="grid-2">
       <div class="hero-card">
         <div class="hero-top">

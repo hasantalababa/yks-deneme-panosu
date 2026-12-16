@@ -1350,6 +1350,82 @@ tr:last-child td { border-bottom: none; }
 .kpi-clickable:hover { border-color: var(--gold-strong); }
 .kpi-clickable:active { transform: scale(0.98); }
 
+/* 2027 YKS (TYT) Countdown & Sahih Motivation Cards (Public + Owner) */
+.countdown-card {
+  background: linear-gradient(135deg, var(--card) 0%, var(--surface) 100%);
+  border: 1.5px solid var(--border);
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.countdown-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.countdown-days-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.countdown-days {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--gold-strong);
+}
+.countdown-unit {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.countdown-subtime {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.spirit-card {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-left: 4px solid var(--sage);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.spirit-quote {
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--fg);
+  font-weight: 500;
+}
+.spirit-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.spirit-source {
+  font-weight: 700;
+  color: var(--fg-soft);
+}
+
 /* Clean A4 PDF / Print Report */
 .print-only { display: none; }
 @media print {
