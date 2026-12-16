@@ -1146,6 +1146,250 @@
       cursor: pointer;
     }
     .quick-status { font-size: 12px; font-weight: 600; color: var(--sage); min-height: 16px; text-align: center; }
+
+    /* Table filter bar */
+    .tbl-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-soft);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .chip-btn[data-active="true"] {
+      background: var(--gold);
+      color: var(--gold-fg);
+      border-color: transparent;
+    }
+
+    /* Subject chart touch inspect bar */
+    .sub-inspect {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 12px;
+    }
+    .sub-inspect-title { font-weight: 700; color: var(--fg); }
+    .sub-inspect-vals { display: flex; flex-wrap: wrap; gap: 8px; font-weight: 600; }
+
+    /* Flashcards (Owner-only Wrong-Question Review Mode) */
+    .fc-progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .fc-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--c1), var(--sage));
+      transition: width .25s ease;
+    }
+    .fc-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .fc-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .fc-question {
+      font-size: 15px;
+      line-height: 1.62;
+      color: var(--fg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .fc-reveal-btn {
+      width: 100%;
+      border: 1.5px dashed var(--gold-strong);
+      background: var(--gold-soft);
+      color: var(--fg);
+      border-radius: 14px;
+      padding: 14px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .12s, background .15s;
+    }
+    .fc-reveal-btn:active { transform: scale(.99); }
+    .fc-answer-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: fcFade .18s ease;
+    }
+    @keyframes fcFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .fc-trap {
+      background: var(--terra-soft);
+      border: 1px solid color-mix(in srgb, var(--terra) 35%, transparent);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--fg);
+    }
+    .fc-trap-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--terra);
+      margin-bottom: 4px;
+    }
+    .fc-tip {
+      background: var(--sage-soft);
+      border: 1px solid color-mix(in srgb, var(--sage) 35%, transparent);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.52;
+      color: var(--fg);
+    }
+    .fc-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .fc-btn-again {
+      border: 1.5px solid color-mix(in srgb, var(--terra) 45%, var(--border));
+      background: var(--terra-soft);
+      color: var(--terra);
+      border-radius: 14px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fc-btn-good {
+      border: 0;
+      background: var(--sage);
+      color: #FFFFFF;
+      border-radius: 14px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .fc-nav-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Share Preview Banner */
+    .preview-bar {
+      background: var(--gold-soft);
+      border: 1.5px solid var(--gold-strong);
+      color: var(--fg);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    /* Clean A4 PDF / Print Report */
+    .print-only { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 14mm 12mm; }
+      html, body {
+        background: #FFFFFF !important;
+        color: #111827 !important;
+        font-size: 11px !important;
+      }
+      body::before,
+      #lock-screen, #app, #mobile-nav, #quick-modal, #update-toast {
+        display: none !important;
+      }
+      #print-report {
+        display: block !important;
+        color: #111827;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      }
+      .pr-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #1E293B;
+        padding-bottom: 8px;
+        margin-bottom: 12px;
+      }
+      .pr-title { font-size: 20px; font-weight: 800; margin: 0; color: #0F172A; }
+      .pr-sub { font-size: 11px; color: #475569; margin-top: 3px; }
+      .pr-kpis {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .pr-kpi {
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        padding: 8px 10px;
+        background: #F8FAFC;
+      }
+      .pr-kpi-l { font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: #64748B; font-weight: 700; }
+      .pr-kpi-v { font-size: 17px; font-weight: 800; color: #0F172A; margin-top: 2px; }
+      .pr-kpi-s { font-size: 9.5px; color: #475569; margin-top: 2px; }
+      .pr-sec { margin-bottom: 14px; break-inside: avoid; }
+      .pr-sec h3 { font-size: 13px; font-weight: 800; margin: 0 0 6px 0; color: #0F172A; border-left: 3px solid #2563EB; padding-left: 7px; }
+      .pr-tbl { width: 100%; border-collapse: collapse; font-size: 10px; }
+      .pr-tbl th, .pr-tbl td { border-bottom: 1px solid #E2E8F0; padding: 4px 6px; text-align: left; }
+      .pr-tbl th { background: #F1F5F9; font-weight: 700; color: #334155; }
+      .pr-tbl td.r, .pr-tbl th.r { text-align: right; font-variant-numeric: tabular-nums; }
+      .pr-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .pr-box { border: 1px solid #CBD5E1; border-radius: 8px; padding: 8px 10px; }
+      .pr-foot { margin-top: 10px; font-size: 9px; color: #64748B; text-align: right; border-top: 1px solid #E2E8F0; padding-top: 6px; }
+    }
   </style>
 </head>
 <body>
@@ -1171,6 +1415,10 @@
     <div id="share-mode-bar" class="offline-bar hidden" style="justify-content:space-between;background:var(--surface)">
       <span>👁 Paylaşım Modu · Yalnızca YKS/MSÜ sonuçları görünür</span>
       <button type="button" class="mini-action" onclick="switchToOwnerLogin()">🔑 Yönetici</button>
+    </div>
+    <div id="share-preview-bar" class="preview-bar hidden">
+      <span>👁 Paylaşım Önizleme · Hoca/arkadaş tam olarak bunu görür</span>
+      <button type="button" class="mini-action" style="background:var(--gold);color:var(--gold-fg);border-color:transparent" onclick="toggleSharePreview(false)">✕ Yöneticiye Dön</button>
     </div>
     <div id="error-bar" class="offline-bar hidden" style="background:var(--terra-soft);color:var(--terra)">
       <span>Beklenmeyen bir hata oluştu.</span>
@@ -1220,7 +1468,9 @@
       <div class="drawer-tools">
         <span id="build-badge">Durum: Çevrimiçi</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="mini-action real-owner-only" id="preview-toggle-btn" onclick="toggleSharePreview()">👁 Paylaşım Önizle</button>
           <button type="button" class="mini-action owner-only" onclick="copyShareLink(this)">🔗 Paylaşım Linki</button>
+          <button type="button" class="mini-action" onclick="printReport()">🖨️ PDF Rapor</button>
           <button type="button" class="mini-action owner-only" onclick="exportCSV()">⬇ CSV</button>
           <button type="button" class="mini-action owner-only" onclick="exportJSON()">⬇ JSON</button>
           <button type="button" class="mini-action" onclick="checkForUpdatesNow()">Güncelle</button>
@@ -1234,6 +1484,7 @@
       <button class="nav-pill" data-view="HUB" data-active="true" onclick="setView('HUB')">Özet</button>
       <button class="nav-pill" data-view="TYT" data-active="false" onclick="setView('TYT')" id="dtab-tyt">TYT / MSÜ</button>
       <button class="nav-pill" data-view="AYT" data-active="false" onclick="setView('AYT')" id="dtab-ayt">AYT Sayısal</button>
+      <button class="nav-pill owner-only" data-view="CARDS" data-active="false" onclick="setView('CARDS')" id="dtab-cards">Tekrar</button>
       <button class="nav-pill" data-view="OSYM" data-active="false" onclick="setView('OSYM')">ÖSYM & Arşiv</button>
     </nav>
 
@@ -1288,17 +1539,27 @@
           <div class="section-head">
             <div>
               <h2 class="section-title serif">Ders Gelişim Eğrileri</h2>
-              <p class="section-sub">Ders kırılımı bulunan denemeler</p>
+              <p class="section-sub">Noktaya dokunarak deneme kırılımını gör</p>
             </div>
             <div id="sub-legend" class="legend"></div>
           </div>
           <div class="chart-scroll"><div id="sub-svg"></div></div>
+          <div id="sub-inspect" class="sub-inspect hidden"></div>
         </div>
       </section>
 
       <section class="card">
         <div class="section-head">
           <h2 id="subtable-title" class="section-title serif">Sınav Listesi</h2>
+          <div class="tbl-tools" style="margin-bottom:0">
+            <div class="chip-row" id="subtable-chips">
+              <button type="button" class="chip-btn" data-tfilter="ALL" data-active="true" onclick="setTableFilter('ALL')">Tümü</button>
+              <button type="button" class="chip-btn" data-tfilter="DETAIL" data-active="false" onclick="setTableFilter('DETAIL')">Detaylı</button>
+              <button type="button" class="chip-btn" data-tfilter="OSYM" data-active="false" onclick="setTableFilter('OSYM')">ÖSYM</button>
+              <button type="button" class="chip-btn" id="sub-sort-net" data-active="false" onclick="toggleTableSortByNet()">Net ↓</button>
+            </div>
+            <input id="subtable-search" class="search-box" type="search" placeholder="Yayın, ad, tarih ara..." oninput="state.tableSearch=this.value;renderSubTable(state.view)" />
+          </div>
         </div>
         <div class="tbl-wrap">
           <table>
@@ -1309,11 +1570,17 @@
       </section>
     </main>
 
+    <!-- View: Flashcards (Owner-Only Wrong-Question Spaced Review) -->
+    <main id="view-cards" class="stack hidden"></main>
+
     <!-- View: OSYM & Archive -->
     <main id="view-osym" class="stack hidden"></main>
 
     <div class="footer-note">✦ YKS Gelişim Panosu · <span id="footer-updated">—</span></div>
   </div>
+
+  <!-- Clean A4 Print / PDF Report Container -->
+  <div id="print-report" class="print-only" aria-hidden="true"></div>
 
   <!-- Mobile Bottom Navigation -->
   <nav id="mobile-nav" class="mobile-nav hidden" aria-label="Alt menü">
@@ -1328,6 +1595,10 @@
     <button class="mnav-btn" data-view="AYT" data-active="false" onclick="setView('AYT')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
       <span>AYT</span>
+    </button>
+    <button class="mnav-btn owner-only" data-view="CARDS" data-active="false" onclick="setView('CARDS')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10"/><path d="M9 10h6"/><path d="M9 14h4"/></svg>
+      <span>Tekrar</span>
     </button>
     <button class="mnav-btn" data-view="OSYM" data-active="false" onclick="setView('OSYM')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
@@ -1413,7 +1684,14 @@ const THEME_COLORS = {
 let DATA = null;
 let swRegistration = null;
 let waitingWorker = null;
-let state = { view: "HUB", season: "ALL", asc: true, selectedId: null, search: "" };
+let sharePreview = false;
+const FC_PROGRESS_KEY = "yks_flashcard_progress_v1";
+let state = {
+  view: "HUB", season: "ALL", asc: true, selectedId: null, subSelectedId: null,
+  search: "", tableSearch: "", tableFilter: "ALL", tableSortNet: false,
+  archiveFilter: "ALL", archiveSortNet: false,
+  fcSubject: "ALL", fcOnlyPending: true, fcSearch: "", fcIndex: 0, fcRevealed: false, fcOrder: null
+};
 
 function syncNetworkBadge() {
   const online = navigator.onLine !== false;
@@ -1567,7 +1845,37 @@ async function decryptBundle(bundle, passphrase) {
 }
 
 const SHARE_STORAGE_KEY = "yks_pano_share_key_v1";
-function isOwner() { return !!(DATA && DATA.role !== "share"); }
+function isRealOwner() { return !!(DATA && DATA.role !== "share"); }
+function isOwner() { return isRealOwner() && !sharePreview; }
+
+function toggleSharePreview(forceVal) {
+  if (!isRealOwner()) return;
+  sharePreview = (typeof forceVal === "boolean") ? forceVal : !sharePreview;
+  if (sharePreview && state.view === "CARDS") state.view = "HUB";
+  const drawer = document.getElementById("theme-drawer");
+  if (drawer) drawer.classList.add("hidden");
+  applyRoleUI();
+  setView(state.view);
+}
+
+function applyRoleUI() {
+  const realOwner = isRealOwner();
+  const owner = isOwner();
+  document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !owner));
+  document.querySelectorAll(".real-owner-only").forEach(el => el.classList.toggle("hidden", !realOwner));
+  const shareBar = document.getElementById("share-mode-bar");
+  if (shareBar) shareBar.classList.toggle("hidden", realOwner);
+  const prevBar = document.getElementById("share-preview-bar");
+  if (prevBar) prevBar.classList.toggle("hidden", !(realOwner && sharePreview));
+  const prevBtn = document.getElementById("preview-toggle-btn");
+  if (prevBtn) prevBtn.textContent = sharePreview ? "✕ Önizlemeden Çık" : "👁 Paylaşım Önizle";
+  if (DATA) {
+    document.getElementById("app-title").textContent = owner ? DATA.profile.title : "YKS Gelişim Panosu";
+    document.getElementById("app-subtitle").textContent = owner && DATA.profile.obp
+      ? `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`
+      : `${DATA.profile.owner} · Hedef: Tıp (Sayısal)`;
+  }
+}
 
 async function tryUnlockFile(filePath, passphrase, storageKey, persist) {
   const res = await fetch(filePath, { cache: "no-store" });
@@ -1577,6 +1885,7 @@ async function tryUnlockFile(filePath, passphrase, storageKey, persist) {
   if (persist && storageKey) localStorage.setItem(storageKey, passphrase);
   DATA = decoded;
   baseExams = null;
+  sharePreview = false;
   document.getElementById("lock-screen").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   document.getElementById("mobile-nav").classList.remove("hidden");
@@ -1611,6 +1920,7 @@ async function handleUnlock(ev) {
 function switchToOwnerLogin() {
   DATA = null;
   baseExams = null;
+  sharePreview = false;
   document.getElementById("app").classList.add("hidden");
   document.getElementById("mobile-nav").classList.add("hidden");
   document.getElementById("lock-screen").classList.remove("hidden");
@@ -1622,6 +1932,7 @@ function lockApp() {
   localStorage.removeItem(SHARE_STORAGE_KEY);
   DATA = null;
   baseExams = null;
+  sharePreview = false;
   document.getElementById("app").classList.add("hidden");
   document.getElementById("mobile-nav").classList.add("hidden");
   document.getElementById("lock-screen").classList.remove("hidden");
@@ -1629,7 +1940,7 @@ function lockApp() {
 }
 
 async function copyShareLink(btnEl) {
-  if (!DATA || !DATA.share_url) return;
+  if (!DATA || !DATA.share_url || !isOwner()) return;
   const orig = btnEl ? btnEl.textContent : "";
   try {
     await navigator.clipboard.writeText(DATA.share_url);
@@ -1709,33 +2020,32 @@ async function bootstrap() {
 }
 
 function bootDashboard() {
-  if (isOwner()) mergeDraftsIntoData();
+  if (isRealOwner()) mergeDraftsIntoData();
   syncNetworkBadge();
-  const owner = isOwner();
-  document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !owner));
-  const shareBar = document.getElementById("share-mode-bar");
-  if (shareBar) shareBar.classList.toggle("hidden", owner);
+  applyRoleUI();
 
   const tytCount = DATA.exams.filter(e => e.tur === "TYT").length;
   const aytCount = DATA.exams.filter(e => e.tur === "AYT").length;
-  document.getElementById("app-title").textContent = DATA.profile.title;
-  document.getElementById("app-subtitle").textContent = owner && DATA.profile.obp
-    ? `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`
-    : `${DATA.profile.owner} · ${DATA.profile.goal}`;
+  const cardCount = (DATA.flashcards || []).length;
   document.getElementById("dtab-tyt").textContent = `TYT / MSÜ (${tytCount})`;
   document.getElementById("dtab-ayt").textContent = `AYT Sayısal (${aytCount})`;
+  const dCards = document.getElementById("dtab-cards");
+  if (dCards) dCards.textContent = cardCount ? `Tekrar (${cardCount})` : "Tekrar";
   document.getElementById("footer-updated").textContent = `Güncelleme: ${DATA.updated_at} · ${DATA.exams.length} kayıt`;
   render();
 }
 
 function setView(v) {
+  if (v === "CARDS" && !isOwner()) v = "HUB";
   state.view = v;
   state.selectedId = null;
+  state.subSelectedId = null;
   document.querySelectorAll("[data-view]").forEach(el => {
     el.dataset.active = (el.dataset.view === v);
   });
   document.getElementById("view-hub").classList.toggle("hidden", v !== "HUB");
   document.getElementById("view-charts").classList.toggle("hidden", !(v === "TYT" || v === "AYT"));
+  document.getElementById("view-cards").classList.toggle("hidden", v !== "CARDS");
   document.getElementById("view-osym").classList.toggle("hidden", v !== "OSYM");
   render();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1744,6 +2054,7 @@ function setView(v) {
 function setSeason(s) {
   state.season = s;
   state.selectedId = null;
+  state.subSelectedId = null;
   document.querySelectorAll("[data-season]").forEach(el => {
     el.dataset.active = (el.dataset.season === s);
   });
@@ -1754,6 +2065,21 @@ function toggleSort() {
   state.asc = !state.asc;
   document.getElementById("sort-btn").textContent = state.asc ? "Eskiden Yeniye ↑" : "Yeniden Eskiye ↓";
   render();
+}
+
+function setTableFilter(f) {
+  state.tableFilter = f;
+  document.querySelectorAll("#subtable-chips [data-tfilter]").forEach(el => {
+    el.dataset.active = (el.dataset.tfilter === f);
+  });
+  if (state.view === "TYT" || state.view === "AYT") renderSubTable(state.view);
+}
+
+function toggleTableSortByNet() {
+  state.tableSortNet = !state.tableSortNet;
+  const btn = document.getElementById("sub-sort-net");
+  if (btn) btn.dataset.active = String(state.tableSortNet);
+  if (state.view === "TYT" || state.view === "AYT") renderSubTable(state.view);
 }
 
 function getFiltered(tur) {
@@ -1883,12 +2209,36 @@ function renderHub() {
           <span class="hub-arrow">↗</span>
         </button>
 
+        ${isOwner() && (DATA.flashcards || []).length ? `
+          <button class="hub-pill" onclick="setView('CARDS')">
+            <div class="hub-pill-left">
+              <div class="hub-icon">🧠</div>
+              <div style="min-width:0">
+                <div class="hub-title">Yanlış Soru Tekrar Kartları (${getPendingFcCount()} / ${DATA.flashcards.length})</div>
+                <div class="hub-desc">Ders bazlı flashcard, tuzak uyarıları & çevrimdışı tekrar</div>
+              </div>
+            </div>
+            <span class="hub-arrow">↗</span>
+          </button>
+        ` : ""}
+
         <button class="hub-pill" onclick="setView('OSYM')">
           <div class="hub-pill-left">
             <div class="hub-icon">🏛️</div>
             <div style="min-width:0">
               <div class="hub-title">${isOwner() ? "Resmî ÖSYM, KPSS & DHBT" : "Resmî YKS & MSÜ Karneleri"}</div>
               <div class="hub-desc">${isOwner() ? "YKS/MSÜ karneleri + ayrı KPSS & DHBT grafiği" : "2025–2026 resmî YKS & MSÜ sonuçları + tam arşiv"}</div>
+            </div>
+          </div>
+          <span class="hub-arrow">↗</span>
+        </button>
+
+        <button class="hub-pill" onclick="printReport()">
+          <div class="hub-pill-left">
+            <div class="hub-icon">🖨️</div>
+            <div style="min-width:0">
+              <div class="hub-title">A4 / PDF Hoca Raporu</div>
+              <div class="hub-desc">Tek tıkla temiz, yazdırılabilir YKS gelişim özeti</div>
             </div>
           </div>
           <span class="hub-arrow">↗</span>
@@ -1904,6 +2254,16 @@ function renderHub() {
               </div>
             </div>
             <span class="hub-arrow">⧉</span>
+          </button>
+          <button class="hub-pill" onclick="toggleSharePreview(true)">
+            <div class="hub-pill-left">
+              <div class="hub-icon">👁️</div>
+              <div style="min-width:0">
+                <div class="hub-title">Paylaşım Önizleme</div>
+                <div class="hub-desc">Linki atmadan önce karşı tarafın tam olarak ne göreceğini kontrol et</div>
+              </div>
+            </div>
+            <span class="hub-arrow">↗</span>
           </button>
         ` : ""}
 
@@ -2086,9 +2446,10 @@ function renderTimeline(tur) {
       const found = data.find(x => x.id === state.selectedId);
       renderInspect(found);
       wrap.querySelectorAll("g[data-eid]").forEach(el => {
-        el.style.opacity = (el.dataset.eid === state.selectedId) ? "1" : "0.78";
+        el.style.opacity = (el.dataset.eid === state.selectedId) ? "1" : "0.72";
       });
     };
+    g.addEventListener("pointerdown", pick);
     g.addEventListener("click", pick);
     g.addEventListener("mouseenter", pick);
   });
@@ -2139,6 +2500,22 @@ function renderSeasonBars(tur) {
   }).join("");
 }
 
+function renderSubInspect(d, series) {
+  const box = document.getElementById("sub-inspect");
+  if (!box) return;
+  if (!d) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div style="min-width:0">
+      <div class="sub-inspect-title">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
+      <div style="font-size:11px;color:var(--muted)" class="num">${d.tarih} · Toplam <b>${fmtNum(d.toplam)}</b> net</div>
+    </div>
+    <div class="sub-inspect-vals num">
+      ${series.map(s => `<span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${s.c};margin-right:3px"></span>${s.l} ${fmtNum(d[s.k])}</span>`).join("")}
+    </div>
+  `;
+}
+
 function renderSubChart(tur) {
   const data = getFiltered(tur).filter(d => !d.ozet);
   const series = tur === "TYT"
@@ -2162,8 +2539,13 @@ function renderSubChart(tur) {
   const box = document.getElementById("sub-svg");
   if (!data.length) {
     box.innerHTML = `<div style="padding:28px;text-align:center;color:var(--muted);font-size:12.5px">Ders kırılımlı deneme yok.</div>`;
+    renderSubInspect(null, series);
     return;
   }
+
+  let active = data.find(d => d.id === state.subSelectedId) || data[data.length - 1];
+  state.subSelectedId = active.id;
+  renderSubInspect(active, series);
 
   const W = 420;
   const H = 220;
@@ -2182,12 +2564,25 @@ function renderSubChart(tur) {
     svg += `<text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" fill="var(--muted)" style="font-size:10.5px">${v}</text>`;
   }
 
+  // Active vertical crosshair line
+  const activeIdx = data.findIndex(d => d.id === state.subSelectedId);
+  const ax = xAt(Math.max(0, activeIdx));
+  svg += `<line id="sub-guide" x1="${ax}" y1="${pad.top}" x2="${ax}" y2="${pad.top + plotH}" stroke="var(--gold-strong)" stroke-width="1.3" stroke-dasharray="3 3" opacity="0.7" />`;
+
   series.forEach(s => {
     const pts = data.map((d, i) => `${xAt(i)},${yAt(d[s.k])}`).join(" ");
     if (data.length >= 2) svg += `<polyline fill="none" stroke="${s.c}" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" points="${pts}" opacity="0.92" />`;
     data.forEach((d, i) => {
-      svg += `<circle cx="${xAt(i)}" cy="${yAt(d[s.k])}" r="${data.length > 14 ? 2.6 : 3.2}" fill="${s.c}" />`;
+      const isAct = d.id === state.subSelectedId;
+      svg += `<circle data-subdot="${d.id}" cx="${xAt(i)}" cy="${yAt(d[s.k])}" r="${isAct ? 4.4 : (data.length > 14 ? 2.6 : 3.2)}" fill="${s.c}" stroke="${isAct ? 'var(--card)' : 'none'}" stroke-width="${isAct ? 1.5 : 0}" />`;
     });
+  });
+
+  // Invisible full-height touch hit-zones per exam column (mobile-friendly!)
+  const colW = data.length > 1 ? Math.max(14, plotW / (data.length - 1)) : plotW;
+  data.forEach((d, i) => {
+    const cx = xAt(i);
+    svg += `<rect data-subcol="${d.id}" data-x="${cx}" x="${cx - colW / 2}" y="${pad.top}" width="${colW}" height="${plotH}" fill="transparent" style="cursor:pointer" />`;
   });
 
   // Show at most ~5 clean, non-overlapping date ticks (always including first and last)
@@ -2202,19 +2597,68 @@ function renderSubChart(tur) {
   });
 
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${svg}</svg>`;
+
+  const guide = box.querySelector("#sub-guide");
+  box.querySelectorAll("rect[data-subcol]").forEach(r => {
+    const pick = () => {
+      const id = r.dataset.subcol;
+      state.subSelectedId = id;
+      const found = data.find(x => x.id === id);
+      renderSubInspect(found, series);
+      if (guide) {
+        guide.setAttribute("x1", r.dataset.x);
+        guide.setAttribute("x2", r.dataset.x);
+      }
+      box.querySelectorAll("circle[data-subdot]").forEach(c => {
+        const hit = c.dataset.subdot === id;
+        c.setAttribute("r", hit ? "4.6" : (data.length > 14 ? "2.6" : "3.2"));
+        c.setAttribute("stroke", hit ? "var(--card)" : "none");
+        c.setAttribute("stroke-width", hit ? "1.6" : "0");
+      });
+    };
+    r.addEventListener("pointerdown", pick);
+    r.addEventListener("click", pick);
+    r.addEventListener("mouseenter", pick);
+  });
+}
+
+function focusExamOnChart(id) {
+  state.selectedId = id;
+  const found = DATA && DATA.exams.find(x => x.id === id);
+  if (found) renderInspect(found);
+  const el = document.getElementById("inspect-box");
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function renderSubTable(tur) {
-  let data = [...getFiltered(tur)];
-  if (!state.asc) data.reverse();
-  document.getElementById("subtable-title").textContent = `${tur === "TYT" ? "TYT / MSÜ" : "AYT Sayısal"} Listesi (${data.length})`;
+  let base = [...getFiltered(tur)];
+  const totalInSeason = base.length;
+  if (state.tableFilter === "DETAIL") base = base.filter(d => !d.ozet);
+  else if (state.tableFilter === "OSYM") base = base.filter(d => d.osym);
+  const q = (state.tableSearch || "").toLowerCase().trim();
+  if (q) {
+    base = base.filter(d => (d.yayin + " " + d.ad + " " + d.tarih + " " + d.sezon + " " + (d.rank || "")).toLowerCase().includes(q));
+  }
+  if (state.tableSortNet) {
+    base.sort((a, b) => b.toplam - a.toplam);
+  } else if (!state.asc) {
+    base.reverse();
+  }
+
+  document.getElementById("subtable-title").textContent = `${tur === "TYT" ? "TYT / MSÜ" : "AYT Sayısal"} Listesi (${base.length}${base.length !== totalInSeason ? " / " + totalInSeason : ""})`;
   const head = document.getElementById("subtable-head");
   const body = document.getElementById("subtable-body");
 
+  if (!base.length) {
+    head.innerHTML = "";
+    body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">Aramana uyan deneme bulunamadı.</td></tr>`;
+    return;
+  }
+
   if (tur === "TYT") {
     head.innerHTML = `<tr><th>Tarih</th><th>Sınav</th><th class="r">TR</th><th class="r">SOS</th><th class="r">MAT</th><th class="r">FEN</th><th class="r">Toplam</th></tr>`;
-    body.innerHTML = data.map(d => `
-      <tr>
+    body.innerHTML = base.map(d => `
+      <tr style="cursor:pointer" onclick="focusExamOnChart('${d.id}')">
         <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
         <td>
           <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
@@ -2229,8 +2673,8 @@ function renderSubTable(tur) {
     `).join("");
   } else {
     head.innerHTML = `<tr><th>Tarih</th><th>Sınav</th><th class="r">MAT</th><th class="r">FİZ</th><th class="r">KİM</th><th class="r">BİY</th><th class="r">Toplam</th></tr>`;
-    body.innerHTML = data.map(d => `
-      <tr>
+    body.innerHTML = base.map(d => `
+      <tr style="cursor:pointer" onclick="focusExamOnChart('${d.id}')">
         <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
         <td>
           <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
@@ -2282,7 +2726,6 @@ function renderKpssDhbtChart(items) {
     `;
   });
 
-  // Subtle dashed trend line connecting 2024 KPSS -> 2026 KPSS -> 2026 DHBT
   if (centers.length >= 2) {
     const pts = centers.map(c => `${c.x},${c.y - 26}`).join(" ");
     svg += `<polyline fill="none" stroke="var(--gold-strong)" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.7" points="${pts}" />`;
@@ -2291,12 +2734,64 @@ function renderKpssDhbtChart(items) {
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:680px;height:auto;display:block;margin:0 auto">${svg}</svg>`;
 }
 
+function getArchiveRows() {
+  const q = (state.search || "").toLowerCase().trim();
+  let rows = DATA.exams.filter(e => {
+    if (state.archiveFilter === "TYT" && e.tur !== "TYT") return false;
+    if (state.archiveFilter === "AYT" && e.tur !== "AYT") return false;
+    if (state.archiveFilter === "OSYM" && !e.osym) return false;
+    if (q && !(e.yayin + " " + e.ad + " " + e.tur + " " + e.tarih + " " + e.sezon).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  rows = [...rows];
+  if (state.archiveSortNet) rows.sort((a, b) => b.toplam - a.toplam);
+  else rows.reverse();
+  return rows;
+}
+
+function renderArchiveRows() {
+  const tbody = document.getElementById("archive-tbody");
+  const titleEl = document.getElementById("archive-title");
+  if (!tbody) return;
+  const rows = getArchiveRows();
+  if (titleEl) titleEl.textContent = `Tüm YKS / MSÜ Sınav Arşivi (${rows.length})`;
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Aramana uyan sınav bulunamadı.</td></tr>`;
+    return;
+  }
+  const owner = isOwner();
+  tbody.innerHTML = rows.map(d => `
+    <tr>
+      <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
+      <td class="nowrap">
+        <span class="tag ${d.draft ? 'sage' : (d.osym ? 'terra' : (d.sezon==='2026-27' ? 'gold' : ''))}">${d.draft ? 'Taslak ' : ''}${d.tur}</span>
+      </td>
+      <td>
+        <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad} ${d.draft && owner ? `<button type="button" class="mini-action" style="margin-left:6px;padding:2px 7px;font-size:10.5px" onclick="deleteLocalDraft('${d.id}')">Sil</button>` : ""}</div>
+        <div style="font-size:11px;color:var(--muted)">${d.ozet ? "Özet tablo (ders detayı yok)" : (d.tur === "TYT" ? `TR ${fmtNum(d.tr)} · SOS ${fmtNum(d.sos)} · MAT ${fmtNum(d.mat)} · FEN ${fmtNum(d.fen)}` : `MAT ${fmtNum(d.mat)} · FİZ ${fmtNum(d.fiz)} · KİM ${fmtNum(d.kim)} · BİY ${fmtNum(d.biy)}`)}</div>
+      </td>
+      <td class="r num" style="font-weight:700">${fmtNum(d.toplam)}</td>
+    </tr>
+  `).join("");
+}
+
+function setArchiveFilter(f) {
+  state.archiveFilter = f;
+  document.querySelectorAll("#archive-chips [data-af]").forEach(el => {
+    el.dataset.active = (el.dataset.af === f);
+  });
+  renderArchiveRows();
+}
+
+function toggleArchiveSortNet() {
+  state.archiveSortNet = !state.archiveSortNet;
+  const btn = document.getElementById("archive-sort-net");
+  if (btn) btn.dataset.active = String(state.archiveSortNet);
+  renderArchiveRows();
+}
+
 function renderOsymAndArchive() {
   const box = document.getElementById("view-osym");
-  const q = state.search.toLowerCase().trim();
-  let rows = DATA.exams.filter(e => !q || (e.yayin + " " + e.ad + " " + e.tur + " " + e.tarih + " " + e.sezon).toLowerCase().includes(q));
-  rows = [...rows].reverse();
-
   const yksOsym = DATA.osym_official.filter(o => o.group === "YKS");
   const kpssDhbt = DATA.osym_official.filter(o => o.group === "KPSS_DHBT");
   const owner = isOwner();
@@ -2308,6 +2803,7 @@ function renderOsymAndArchive() {
           <h2 class="section-title serif">Resmî YKS & MSÜ Karneleri (2025–2026)</h2>
           <p class="section-sub">${owner && DATA.profile.obp ? `Diploma: ${DATA.profile.diploma} · OBP: ${DATA.profile.obp} (kırılmamış tam OBP)` : "2025 ve 2026 resmî ÖSYM sınav sonuçları"}</p>
         </div>
+        <button type="button" class="mini-action" onclick="printReport()">🖨️ PDF Rapor</button>
       </div>
       <div class="grid-2">
         ${yksOsym.map(o => `
@@ -2357,36 +2853,30 @@ function renderOsymAndArchive() {
     <section class="card">
       <div class="section-head">
         <div>
-          <h2 class="section-title serif">Tüm YKS / MSÜ Sınav Arşivi (${rows.length})</h2>
-          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye ara${owner ? " · Tek tıkla yedek al" : ""}</p>
+          <h2 id="archive-title" class="section-title serif">Tüm YKS / MSÜ Sınav Arşivi</h2>
+          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye filtrele${owner ? " · Tek tıkla yedek al" : ""}</p>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
           ${owner ? `<button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV</button><button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON</button>` : ""}
-          <input class="search-box" type="search" placeholder="Örn: Özdebir, ÖSYM, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderOsymAndArchive()" />
+          <input class="search-box" type="search" placeholder="Örn: Özdebir, ÖSYM, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderArchiveRows()" />
         </div>
+      </div>
+      <div class="chip-row" id="archive-chips" style="margin-bottom:10px">
+        <button type="button" class="chip-btn" data-af="ALL" data-active="${state.archiveFilter==='ALL'}" onclick="setArchiveFilter('ALL')">Tümü</button>
+        <button type="button" class="chip-btn" data-af="TYT" data-active="${state.archiveFilter==='TYT'}" onclick="setArchiveFilter('TYT')">TYT / MSÜ</button>
+        <button type="button" class="chip-btn" data-af="AYT" data-active="${state.archiveFilter==='AYT'}" onclick="setArchiveFilter('AYT')">AYT Sayısal</button>
+        <button type="button" class="chip-btn" data-af="OSYM" data-active="${state.archiveFilter==='OSYM'}" onclick="setArchiveFilter('OSYM')">Resmî ÖSYM</button>
+        <button type="button" class="chip-btn" id="archive-sort-net" data-active="${state.archiveSortNet}" onclick="toggleArchiveSortNet()">Net ↓</button>
       </div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Tarih</th><th>Tür</th><th>Sınav</th><th class="r">Toplam</th></tr></thead>
-          <tbody>
-            ${rows.map(d => `
-              <tr>
-                <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
-                <td class="nowrap">
-                  <span class="tag ${d.draft ? 'sage' : (d.osym ? 'terra' : (d.sezon==='2026-27' ? 'gold' : ''))}">${d.draft ? 'Taslak ' : ''}${d.tur}</span>
-                </td>
-                <td>
-                  <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad} ${d.draft ? `<button type="button" class="mini-action" style="margin-left:6px;padding:2px 7px;font-size:10.5px" onclick="deleteLocalDraft('${d.id}')">Sil</button>` : ""}</div>
-                  <div style="font-size:11px;color:var(--muted)">${d.ozet ? "Özet tablo (ders detayı yok)" : (d.tur === "TYT" ? `TR ${fmtNum(d.tr)} · SOS ${fmtNum(d.sos)} · MAT ${fmtNum(d.mat)} · FEN ${fmtNum(d.fen)}` : `MAT ${fmtNum(d.mat)} · FİZ ${fmtNum(d.fiz)} · KİM ${fmtNum(d.kim)} · BİY ${fmtNum(d.biy)}`)}</div>
-                </td>
-                <td class="r num" style="font-weight:700">${fmtNum(d.toplam)}</td>
-              </tr>
-            `).join("")}
-          </tbody>
+          <tbody id="archive-tbody"></tbody>
         </table>
       </div>
     </section>
   `;
+  renderArchiveRows();
 }
 
 // --- Stabilization #3: Mobile Quick Exam Entry (Local Drafts + Copy to Chat) ---
@@ -2601,6 +3091,387 @@ function exportJSON() {
   triggerDownload(`yks-deneme-yedek-${day}.json`, JSON.stringify(out, null, 2), "application/json;charset=utf-8");
 }
 
+// --- Priority #1: Owner-Only Wrong-Question Flashcard Review Mode (98 Questions) ---
+function loadFcProgress() {
+  try { return JSON.parse(localStorage.getItem(FC_PROGRESS_KEY) || "{}"); }
+  catch (_) { return {}; }
+}
+function saveFcProgress(map) {
+  localStorage.setItem(FC_PROGRESS_KEY, JSON.stringify(map));
+}
+function getPendingFcCount() {
+  if (!DATA || !Array.isArray(DATA.flashcards)) return 0;
+  const prog = loadFcProgress();
+  return DATA.flashcards.filter(c => prog[c.id] !== "good").length;
+}
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function cleanCozum(raw, tuzak) {
+  if (!raw) return "";
+  let s = raw.replace(/> \*Not:\*[\s\S]*$/m, "").replace(/\*\*/g, "").trim();
+  s = s.replace(/^Çözüm Stratejisi & Kritik Adım:\s*/i, "").trim();
+  if (tuzak && s.toLowerCase() === tuzak.trim().toLowerCase()) return "";
+  return s;
+}
+function getFilteredFlashcards() {
+  if (!isOwner() || !DATA || !Array.isArray(DATA.flashcards)) return [];
+  const prog = loadFcProgress();
+  const q = (state.fcSearch || "").toLowerCase().trim();
+  let list = DATA.flashcards.filter(c => {
+    if (state.fcSubject !== "ALL" && c.ders !== state.fcSubject) return false;
+    if (state.fcOnlyPending && prog[c.id] === "good") return false;
+    if (q && !(c.id + " " + c.ders + " " + c.konu + " " + c.alt + " " + c.ozet + " " + c.tuzak + " " + c.kaynak).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if (Array.isArray(state.fcOrder) && state.fcOrder.length) {
+    const rank = new Map(state.fcOrder.map((id, idx) => [id, idx]));
+    list = [...list].sort((a, b) => (rank.get(a.id) ?? 9999) - (rank.get(b.id) ?? 9999));
+  }
+  return list;
+}
+function setFcSubject(subj) {
+  if (!isOwner()) return;
+  state.fcSubject = subj;
+  state.fcIndex = 0;
+  state.fcRevealed = false;
+  renderCards();
+}
+function toggleFcPending() {
+  if (!isOwner()) return;
+  state.fcOnlyPending = !state.fcOnlyPending;
+  state.fcIndex = 0;
+  state.fcRevealed = false;
+  renderCards();
+}
+function shuffleFc() {
+  if (!isOwner() || !DATA || !Array.isArray(DATA.flashcards)) return;
+  const ids = DATA.flashcards.map(c => c.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  state.fcOrder = ids;
+  state.fcIndex = 0;
+  state.fcRevealed = false;
+  renderCards();
+}
+function stepFc(delta) {
+  if (!isOwner()) return;
+  const list = getFilteredFlashcards();
+  if (!list.length) return;
+  state.fcIndex = (state.fcIndex + delta + list.length) % list.length;
+  state.fcRevealed = false;
+  renderCards();
+}
+function revealFc() {
+  if (!isOwner()) return;
+  state.fcRevealed = true;
+  renderCards();
+}
+function markFc(id, status) {
+  if (!isOwner()) return;
+  const prog = loadFcProgress();
+  prog[id] = status;
+  saveFcProgress(prog);
+  state.fcRevealed = false;
+  const list = getFilteredFlashcards();
+  if (status === "good" && state.fcOnlyPending) {
+    if (state.fcIndex >= list.length) state.fcIndex = Math.max(0, list.length - 1);
+  } else if (list.length) {
+    state.fcIndex = (state.fcIndex + 1) % list.length;
+  }
+  const dCards = document.getElementById("dtab-cards");
+  if (dCards) dCards.textContent = `Tekrar (${getPendingFcCount()})`;
+  renderCards();
+}
+function resetFcProgress() {
+  if (!isOwner()) return;
+  if (!confirm("Bu cihazdaki tüm 'Bildim' işaretleri sıfırlansın mı?")) return;
+  saveFcProgress({});
+  state.fcIndex = 0;
+  state.fcRevealed = false;
+  const dCards = document.getElementById("dtab-cards");
+  if (dCards && DATA.flashcards) dCards.textContent = `Tekrar (${DATA.flashcards.length})`;
+  renderCards();
+}
+async function copyMasteredFcForChat(btnEl) {
+  if (!isOwner()) return;
+  const prog = loadFcProgress();
+  const goodIds = Object.keys(prog).filter(k => prog[k] === "good");
+  if (!goodIds.length) {
+    alert("Henüz 'Bildim' olarak işaretlediğin kart yok.");
+    return;
+  }
+  const msg = `Yanlış soru tekrarında şu kartları bildim, kasada seviyelerini yükseltip sonraki tekrar tarihlerini güncelle: ${goodIds.join(", ")}`;
+  const orig = btnEl ? btnEl.textContent : "";
+  try {
+    await navigator.clipboard.writeText(msg);
+    if (btnEl) {
+      btnEl.textContent = `✓ ${goodIds.length} Kart Kopyalandı!`;
+      setTimeout(() => { btnEl.textContent = orig; }, 2500);
+    }
+  } catch (_) {
+    prompt("Sohbete yapıştırmak için kopyala:", msg);
+  }
+}
+
+function renderFcCardSlot() {
+  const slot = document.getElementById("fc-card-slot");
+  if (!slot || !isOwner()) return;
+  const all = DATA.flashcards || [];
+  const prog = loadFcProgress();
+  const doneCount = all.filter(c => prog[c.id] === "good").length;
+  const list = getFilteredFlashcards();
+  if (state.fcIndex >= list.length) state.fcIndex = Math.max(0, list.length - 1);
+  const card = list[state.fcIndex] || null;
+
+  if (!card) {
+    slot.innerHTML = `
+      <div class="fc-card" style="text-align:center;padding:28px 20px">
+        <div style="font-size:30px">🎉</div>
+        <div class="serif" style="font-size:20px;font-weight:700">Bu filtrede bekleyen kart kalmadı!</div>
+        <div class="section-sub">İstersen 'Tüm Kartlar'a geçip genel tekrar yapabilir veya bildiklerini sohbete kopyalayabilirsin.</div>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:4px">
+          <button type="button" class="mini-action" onclick="toggleFcPending()">Tüm Kartları Göster</button>
+          <button type="button" class="mini-action" onclick="copyMasteredFcForChat(this)">📋 Bildiklerimi Kasaya Aktar</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const st = prog[card.id];
+  const cleanSol = cleanCozum(card.cozum, card.tuzak);
+  const showAnswer = card.cevap && !/tekrar oturumunda/i.test(card.cevap);
+  slot.innerHTML = `
+    <div class="fc-card">
+      <div class="fc-meta-row">
+        <div class="chip-row">
+          <span class="tag gold">${escHtml(card.ders)}</span>
+          <span class="tag">${escHtml(card.sinav)}</span>
+          <span class="tag terra">${escHtml(card.hata || "tekrar")}</span>
+          ${st === "good" ? `<span class="tag sage">✓ Bildim</span>` : (st === "again" ? `<span class="tag terra">↻ Tekrar</span>` : "")}
+        </div>
+        <span class="num" style="font-size:12px;color:var(--muted);font-weight:700">${escHtml(card.id)} · ${state.fcIndex + 1} / ${list.length}</span>
+      </div>
+
+      <div>
+        <div style="font-size:16px;font-weight:700">${escHtml(card.konu)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">${escHtml(card.alt)}${card.kaynak ? " · " + escHtml(card.kaynak) : ""}</div>
+      </div>
+
+      <div class="fc-question">${escHtml(card.ozet)}</div>
+
+      ${!state.fcRevealed ? `
+        <button type="button" class="fc-reveal-btn" onclick="revealFc()">👁 Cevabı, Çözüm Stratejisini & Tuzağı Göster</button>
+      ` : `
+        <div class="fc-answer-box">
+          ${showAnswer ? `<div class="fc-tip"><b>Doğru Cevap:</b> ${escHtml(card.cevap)}</div>` : ""}
+          ${card.tuzak ? `
+            <div class="fc-trap">
+              <div class="fc-trap-label">⚠ Tuzak & Kritik Adım</div>
+              <div>${escHtml(card.tuzak)}</div>
+            </div>
+          ` : ""}
+          ${cleanSol ? `
+            <div class="fc-tip">
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--sage);margin-bottom:3px">Çözüm Notu</div>
+              <div>${escHtml(cleanSol)}</div>
+            </div>
+          ` : ""}
+          ${card.kodlama ? `<div class="fc-tip"><b>💡 Kodlama:</b> ${escHtml(card.kodlama)}</div>` : ""}
+          ${card.drive ? `<a class="mini-action" style="text-decoration:none;width:fit-content" href="${escHtml(card.drive)}" target="_blank" rel="noopener">📸 Sorunun Orijinal Fotoğrafını Aç (Drive) ↗</a>` : ""}
+
+          <div class="fc-actions">
+            <button type="button" class="fc-btn-again" onclick="markFc('${card.id}','again')">↻ Tekrar Et</button>
+            <button type="button" class="fc-btn-good" onclick="markFc('${card.id}','good')">✓ Bildim</button>
+          </div>
+        </div>
+      `}
+
+      <div class="fc-nav-row" style="border-top:1px solid var(--border);padding-top:10px">
+        <button type="button" class="mini-action" onclick="stepFc(-1)">‹ Önceki</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="mini-action" onclick="shuffleFc()">🔀 Karıştır</button>
+          <button type="button" class="mini-action" onclick="copyMasteredFcForChat(this)">📋 Kasaya Aktar (${doneCount})</button>
+        </div>
+        <button type="button" class="mini-action" onclick="stepFc(1)">Sonraki ›</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderCards() {
+  const box = document.getElementById("view-cards");
+  if (!box) return;
+  if (!isOwner()) {
+    box.innerHTML = "";
+    return;
+  }
+  const all = DATA.flashcards || [];
+  if (!all.length) {
+    box.innerHTML = `<section class="card"><h2 class="section-title serif">Yanlış Soru Havuzu</h2><p class="section-sub">Henüz senkronize edilmiş kart yok.</p></section>`;
+    return;
+  }
+  const prog = loadFcProgress();
+  const doneCount = all.filter(c => prog[c.id] === "good").length;
+  const pct = Math.round((doneCount / all.length) * 100);
+
+  const counts = {};
+  for (const c of all) counts[c.ders] = (counts[c.ders] || 0) + 1;
+  const subjects = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+  box.innerHTML = `
+    <section class="card">
+      <div class="section-head" style="margin-bottom:10px">
+        <div>
+          <h2 class="section-title serif">Yanlış Soru Tekrar Modu (${all.length} Kart) 🔐</h2>
+          <p class="section-sub">Yalnızca yöneticiye özel · Metroda/molada çevrimdışı flashcard tekrarı</p>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="chip-btn" data-active="${state.fcOnlyPending}" onclick="toggleFcPending()">${state.fcOnlyPending ? "Sadece Bekleyenler" : "Tüm Kartlar"}</button>
+          <button type="button" class="mini-action" onclick="resetFcProgress()">Sıfırla</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px" class="num">
+        <span>İlerleme: <b style="color:var(--fg)">${doneCount} / ${all.length}</b> kart öğrenildi</span>
+        <span><b>%${pct}</b></span>
+      </div>
+      <div class="fc-progress-track" style="margin-bottom:12px"><div class="fc-progress-fill" style="width:${pct}%"></div></div>
+      <div class="tbl-tools" style="margin-bottom:0">
+        <div class="chip-row">
+          <button type="button" class="chip-btn" data-active="${state.fcSubject==='ALL'}" onclick="setFcSubject('ALL')">Tümü (${all.length})</button>
+          ${subjects.map(([d, n]) => `<button type="button" class="chip-btn" data-active="${state.fcSubject===d}" onclick="setFcSubject('${d}')">${escHtml(d)} (${n})</button>`).join("")}
+        </div>
+        <input class="search-box" type="search" placeholder="Konu, tuzak, kaynak ara..." value="${escHtml(state.fcSearch)}" oninput="state.fcSearch=this.value;state.fcIndex=0;state.fcRevealed=false;renderFcCardSlot()" />
+      </div>
+    </section>
+
+    <div id="fc-card-slot"></div>
+  `;
+  renderFcCardSlot();
+}
+
+// --- Priority #5: Clean A4 PDF / Counselor Report ---
+function printReport() {
+  if (!DATA) return;
+  const host = document.getElementById("print-report");
+  if (!host) { window.print(); return; }
+
+  const tytAll = DATA.exams.filter(e => e.tur === "TYT");
+  const aytAll = DATA.exams.filter(e => e.tur === "AYT");
+  const tyt26 = tytAll.filter(e => e.sezon === "2026-27");
+  const ayt26 = aytAll.filter(e => e.sezon === "2026-27");
+  const tyt24 = tytAll.filter(e => e.sezon === "2024-25" && !e.osym);
+  const ayt24 = aytAll.filter(e => e.sezon === "2024-25" && !e.osym);
+  const tytAvg26 = avg(tyt26.map(e => e.toplam));
+  const aytAvg26 = avg(ayt26.map(e => e.toplam));
+  const tytAvg24 = avg(tyt24.map(e => e.toplam));
+  const aytAvg24 = avg(ayt24.map(e => e.toplam));
+  const tytBest = tytAll.reduce((a, b) => b.toplam > a.toplam ? b : a, tytAll[0]);
+  const aytBest = aytAll.reduce((a, b) => b.toplam > a.toplam ? b : a, aytAll[0]);
+  const yksOsym = (DATA.osym_official || []).filter(o => o.group === "YKS");
+  const recentExams = [...DATA.exams].reverse().slice(0, 18);
+  const today = new Date().toLocaleDateString("tr-TR", { year: "numeric", month: "long", day: "numeric" });
+
+  const subRow = (tur, specs) => {
+    const s1 = DATA.exams.filter(e => e.tur === tur && !e.ozet && e.sezon === "2024-25");
+    const s2 = DATA.exams.filter(e => e.tur === tur && !e.ozet && e.sezon === "2026-27");
+    return specs.map(sp => {
+      const a1 = avg(s1.map(e => e[sp.k]));
+      const a2 = avg(s2.map(e => e[sp.k]));
+      const diff = (a1 !== null && a2 !== null) ? a2 - a1 : null;
+      return `<tr><td>${sp.l} (${sp.m})</td><td class="r">${fmtNum(a1)}</td><td class="r"><b>${fmtNum(a2)}</b></td><td class="r">${diff !== null ? (diff >= 0 ? "+" : "") + fmtNum(diff) : "—"}</td></tr>`;
+    }).join("");
+  };
+
+  host.innerHTML = `
+    <div class="pr-head">
+      <div>
+        <h1 class="pr-title">YKS Gelişim & Deneme Raporu</h1>
+        <div class="pr-sub">${escHtml(DATA.profile.owner)} · ${escHtml(isOwner() ? DATA.profile.goal : "Hedef: Tıp (Sayısal)")} · Hedef Net: ${DATA.targets.TYT} TYT / ${DATA.targets.AYT} AYT</div>
+      </div>
+      <div style="text-align:right;font-size:10px;color:#475569">
+        <div><b>Rapor Tarihi:</b> ${today}</div>
+        <div>Kayıt: ${DATA.exams.length} YKS/MSÜ sınavı</div>
+      </div>
+    </div>
+
+    <div class="pr-kpis">
+      <div class="pr-kpi">
+        <div class="pr-kpi-l">2026–27 TYT Ort.</div>
+        <div class="pr-kpi-v">${fmtNum(tytAvg26)}</div>
+        <div class="pr-kpi-s">Hedef ${DATA.targets.TYT} (Fark: ${fmtNum(DATA.targets.TYT - tytAvg26)})</div>
+      </div>
+      <div class="pr-kpi">
+        <div class="pr-kpi-l">2026–27 AYT Ort.</div>
+        <div class="pr-kpi-v">${fmtNum(aytAvg26)}</div>
+        <div class="pr-kpi-s">Hedef ${DATA.targets.AYT} (Fark: ${fmtNum(DATA.targets.AYT - aytAvg26)})</div>
+      </div>
+      <div class="pr-kpi">
+        <div class="pr-kpi-l">En Yüksek Netler</div>
+        <div class="pr-kpi-v">${fmtNum(tytBest?.toplam)} / ${fmtNum(aytBest?.toplam)}</div>
+        <div class="pr-kpi-s">TYT Zirve / AYT Zirve</div>
+      </div>
+      <div class="pr-kpi">
+        <div class="pr-kpi-l">2 Yıllık Sıçrama</div>
+        <div class="pr-kpi-v">+${fmtNum(tytAvg26 - tytAvg24)} / +${fmtNum(aytAvg26 - aytAvg24)}</div>
+        <div class="pr-kpi-s">2024–25 → 2026–27 (TYT / AYT)</div>
+      </div>
+    </div>
+
+    <div class="pr-sec pr-grid-2">
+      <div class="pr-box">
+        <h3>TYT Ders Ortalamaları (2024–25 → 2026–27)</h3>
+        <table class="pr-tbl">
+          <thead><tr><th>Ders</th><th class="r">24–25</th><th class="r">26–27</th><th class="r">Fark</th></tr></thead>
+          <tbody>${subRow("TYT", [{k:"tr",l:"Türkçe",m:40},{k:"mat",l:"Matematik",m:40},{k:"fen",l:"Fen",m:20},{k:"sos",l:"Sosyal",m:20}])}</tbody>
+        </table>
+      </div>
+      <div class="pr-box">
+        <h3>AYT Sayısal Ders Ortalamaları</h3>
+        <table class="pr-tbl">
+          <thead><tr><th>Ders</th><th class="r">24–25</th><th class="r">26–27</th><th class="r">Fark</th></tr></thead>
+          <tbody>${subRow("AYT", [{k:"mat",l:"AYT Mat",m:40},{k:"fiz",l:"Fizik",m:14},{k:"kim",l:"Kimya",m:13},{k:"biy",l:"Biyoloji",m:13}])}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pr-sec">
+      <h3>Resmî ÖSYM YKS & MSÜ Sonuçları (2025–2026)</h3>
+      <table class="pr-tbl">
+        <thead><tr><th>Sınav</th><th>Tarih</th><th>Sonuç</th><th>Detay</th><th>Sıralama</th></tr></thead>
+        <tbody>
+          ${yksOsym.map(o => `<tr><td><b>${escHtml(o.category)}</b></td><td>${escHtml(o.date)}</td><td><b>${escHtml(o.headline)}</b></td><td>${escHtml(o.details)}</td><td>${escHtml(o.rank)}</td></tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pr-sec">
+      <h3>Son 18 YKS / MSÜ Deneme Kaydı</h3>
+      <table class="pr-tbl">
+        <thead><tr><th>Tarih</th><th>Tür</th><th>Yayın & Deneme</th><th>Kırılım</th><th class="r">Toplam</th></tr></thead>
+        <tbody>
+          ${recentExams.map(d => `
+            <tr>
+              <td>${escHtml(d.tarih)}</td>
+              <td><b>${escHtml(d.tur)}</b></td>
+              <td>${escHtml(d.yayin)} — ${escHtml(d.ad)}</td>
+              <td>${d.ozet ? "Özet tablo" : (d.tur === "TYT" ? `TR ${fmtNum(d.tr)} · SOS ${fmtNum(d.sos)} · MAT ${fmtNum(d.mat)} · FEN ${fmtNum(d.fen)}` : `MAT ${fmtNum(d.mat)} · FİZ ${fmtNum(d.fiz)} · KİM ${fmtNum(d.kim)} · BİY ${fmtNum(d.biy)}`)}</td>
+              <td class="r"><b>${fmtNum(d.toplam)}</b></td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pr-foot">YKS Gelişim Panosu · Yalnızca YKS/MSÜ sınav verilerini içerir (özel klasörler ve bağımsız sınavlar dahil değildir).</div>
+  `;
+
+  window.print();
+}
+
 function render() {
   if (!DATA) return;
   if (state.view === "HUB") renderHub();
@@ -2610,6 +3481,8 @@ function render() {
     renderSeasonBars(state.view);
     renderSubChart(state.view);
     renderSubTable(state.view);
+  } else if (state.view === "CARDS") {
+    renderCards();
   } else if (state.view === "OSYM") {
     renderOsymAndArchive();
   }
