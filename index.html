@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" id="meta-theme-color" content="#EB1024" />
+  <meta name="theme-color" id="meta-theme-color" content="#4285F4" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="YKS Pano" />
@@ -15,86 +15,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    /* 1. KAHVE (Coffee — Light Default) */
-    :root, [data-palette="coffee"][data-theme="light"] {
-      --bg: #F5EFE6;
-      --bg-glow-1: rgba(251, 188, 5, 0.14);
-      --bg-glow-2: rgba(234, 67, 53, 0.08);
-      --card: #FFFDF9;
-      --surface: #EDE4D7;
-      --surface-hover: #E4D7C5;
-      --fg: #261D17;
-      --fg-soft: #4A3B31;
-      --muted: #7F6D5E;
-      --border: #E5D9C8;
-      --espresso: #261D17;
-      --espresso-hover: #362A22;
-      --espresso-fg: #FAF5EE;
-      --nav-bg: rgba(38, 29, 23, 0.94);
-      --nav-border: rgba(251, 188, 5, 0.28);
-      --gold: #E5A924;
-      --gold-strong: #C2820D;
-      --gold-fg: #231912;
-      --gold-soft: rgba(251, 188, 5, 0.16);
-      --sage: #34A853;
-      --sage-soft: rgba(52, 168, 83, 0.14);
-      --terra: #EA4335;
-      --terra-soft: rgba(234, 67, 53, 0.13);
-      --c1: #261D17;
-      --c2: #B7895C;
-      --c3: #E5A924;
-      --c4: #34A853;
-      --ribbon: linear-gradient(90deg, #B7895C, #FBBC05, #EA4335);
-      --prog-a: linear-gradient(90deg, #B7895C, #FBBC05);
-      --prog-b: linear-gradient(90deg, #34A853, #FBBC05);
-      --icon-ring: rgba(251, 188, 5, 0.55);
-      --icon-glow: rgba(229, 169, 36, 0.22);
-      --shadow: 0 10px 30px -12px rgba(48, 33, 21, 0.12), 0 2px 6px -2px rgba(48, 33, 21, 0.06);
-      --shadow-sm: 0 4px 14px -6px rgba(48, 33, 21, 0.10);
-      --radius: 20px;
-      --radius-sm: 14px;
-    }
-
-    /* 1. KAHVE (Coffee — Dark) */
-    [data-theme="dark"], [data-palette="coffee"][data-theme="dark"] {
-      --bg: #17120F;
-      --bg-glow-1: rgba(251, 188, 5, 0.11);
-      --bg-glow-2: rgba(234, 67, 53, 0.08);
-      --card: #211A16;
-      --surface: #2B221D;
-      --surface-hover: #362B24;
-      --fg: #F6EFE6;
-      --fg-soft: #DFD2C3;
-      --muted: #A99787;
-      --border: #382D25;
-      --espresso: #2D231D;
-      --espresso-hover: #3B2E26;
-      --espresso-fg: #FAF5EE;
-      --nav-bg: rgba(31, 24, 20, 0.95);
-      --nav-border: rgba(251, 188, 5, 0.28);
-      --gold: #F4BA34;
-      --gold-strong: #FCC94D;
-      --gold-fg: #1F1610;
-      --gold-soft: rgba(251, 188, 5, 0.16);
-      --sage: #57C975;
-      --sage-soft: rgba(87, 201, 117, 0.16);
-      --terra: #F26B5E;
-      --terra-soft: rgba(242, 107, 94, 0.16);
-      --c1: #F4BA34;
-      --c2: #A68263;
-      --c3: #F26B5E;
-      --c4: #57C975;
-      --ribbon: linear-gradient(90deg, #A68263, #FBBC05, #F26B5E);
-      --prog-a: linear-gradient(90deg, #A68263, #FBBC05);
-      --prog-b: linear-gradient(90deg, #57C975, #FBBC05);
-      --icon-ring: rgba(251, 188, 5, 0.55);
-      --icon-glow: rgba(251, 188, 5, 0.24);
-      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
-      --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
-    }
-
-    /* 0. İKON SPEKTRUM (Özel İkon 4-Renk Akışı — Light) */
-    [data-palette="ikon"][data-theme="light"] {
+    /* 0. İKON SPEKTRUM (Varsayılan — Özel İkon 4-Renk Akışı — Light) */
+    :root, [data-palette="ikon"][data-theme="light"] {
       --bg: #F6F8FC;
       --bg-glow-1: rgba(66, 133, 244, 0.12);
       --bg-glow-2: rgba(234, 67, 53, 0.10);
@@ -129,10 +51,12 @@
       --icon-glow: rgba(66, 133, 244, 0.22);
       --shadow: 0 10px 30px -12px rgba(22, 26, 34, 0.11), 0 2px 6px -2px rgba(22, 26, 34, 0.05);
       --shadow-sm: 0 4px 14px -6px rgba(22, 26, 34, 0.09);
+      --radius: 20px;
+      --radius-sm: 14px;
     }
 
-    /* 0. İKON SPEKTRUM (Özel İkon 4-Renk Akışı — Dark) */
-    [data-palette="ikon"][data-theme="dark"] {
+    /* 0. İKON SPEKTRUM (Varsayılan — Dark) */
+    [data-theme="dark"], [data-palette="ikon"][data-theme="dark"] {
       --bg: #10131A;
       --bg-glow-1: rgba(66, 133, 244, 0.14);
       --bg-glow-2: rgba(234, 67, 53, 0.11);
@@ -167,6 +91,82 @@
       --icon-glow: rgba(102, 157, 246, 0.25);
       --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.62);
       --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.48);
+    }
+
+    /* 1. KAHVE (Coffee — Light) */
+    [data-palette="coffee"][data-theme="light"] {
+      --bg: #F5EFE6;
+      --bg-glow-1: rgba(251, 188, 5, 0.14);
+      --bg-glow-2: rgba(234, 67, 53, 0.08);
+      --card: #FFFDF9;
+      --surface: #EDE4D7;
+      --surface-hover: #E4D7C5;
+      --fg: #261D17;
+      --fg-soft: #4A3B31;
+      --muted: #7F6D5E;
+      --border: #E5D9C8;
+      --espresso: #261D17;
+      --espresso-hover: #362A22;
+      --espresso-fg: #FAF5EE;
+      --nav-bg: rgba(38, 29, 23, 0.94);
+      --nav-border: rgba(251, 188, 5, 0.28);
+      --gold: #E5A924;
+      --gold-strong: #C2820D;
+      --gold-fg: #231912;
+      --gold-soft: rgba(251, 188, 5, 0.16);
+      --sage: #34A853;
+      --sage-soft: rgba(52, 168, 83, 0.14);
+      --terra: #EA4335;
+      --terra-soft: rgba(234, 67, 53, 0.13);
+      --c1: #261D17;
+      --c2: #B7895C;
+      --c3: #E5A924;
+      --c4: #34A853;
+      --ribbon: linear-gradient(90deg, #B7895C, #FBBC05, #EA4335);
+      --prog-a: linear-gradient(90deg, #B7895C, #FBBC05);
+      --prog-b: linear-gradient(90deg, #34A853, #FBBC05);
+      --icon-ring: rgba(251, 188, 5, 0.55);
+      --icon-glow: rgba(229, 169, 36, 0.22);
+      --shadow: 0 10px 30px -12px rgba(48, 33, 21, 0.12), 0 2px 6px -2px rgba(48, 33, 21, 0.06);
+      --shadow-sm: 0 4px 14px -6px rgba(48, 33, 21, 0.10);
+    }
+
+    /* 1. KAHVE (Coffee — Dark) */
+    [data-palette="coffee"][data-theme="dark"] {
+      --bg: #17120F;
+      --bg-glow-1: rgba(251, 188, 5, 0.11);
+      --bg-glow-2: rgba(234, 67, 53, 0.08);
+      --card: #211A16;
+      --surface: #2B221D;
+      --surface-hover: #362B24;
+      --fg: #F6EFE6;
+      --fg-soft: #DFD2C3;
+      --muted: #A99787;
+      --border: #382D25;
+      --espresso: #2D231D;
+      --espresso-hover: #3B2E26;
+      --espresso-fg: #FAF5EE;
+      --nav-bg: rgba(31, 24, 20, 0.95);
+      --nav-border: rgba(251, 188, 5, 0.28);
+      --gold: #F4BA34;
+      --gold-strong: #FCC94D;
+      --gold-fg: #1F1610;
+      --gold-soft: rgba(251, 188, 5, 0.16);
+      --sage: #57C975;
+      --sage-soft: rgba(87, 201, 117, 0.16);
+      --terra: #F26B5E;
+      --terra-soft: rgba(242, 107, 94, 0.16);
+      --c1: #F4BA34;
+      --c2: #A68263;
+      --c3: #F26B5E;
+      --c4: #57C975;
+      --ribbon: linear-gradient(90deg, #A68263, #FBBC05, #F26B5E);
+      --prog-a: linear-gradient(90deg, #A68263, #FBBC05);
+      --prog-b: linear-gradient(90deg, #57C975, #FBBC05);
+      --icon-ring: rgba(251, 188, 5, 0.55);
+      --icon-glow: rgba(251, 188, 5, 0.24);
+      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
+      --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
     }
 
     /* 2. KIRMIZI (İkon Kırmızısı #EA4335 & Beyaz — Light) */
@@ -1402,7 +1402,7 @@
 <script>
 const STORAGE_KEY = "yks_pano_key_v1";
 const THEME_KEY = "yks_pano_theme_v1";
-const PALETTE_KEY = "yks_pano_palette_v1";
+const PALETTE_KEY = "yks_pano_palette_v2";
 const THEME_COLORS = {
   "ikon:light": "#4285F4", "ikon:dark": "#10131A",
   "coffee:light": "#F5EFE6", "coffee:dark": "#17120F",
@@ -1501,7 +1501,7 @@ function avg(arr) {
 
 // Theme & Palette (4 themes × Light/Dark)
 function syncThemeUI() {
-  const pal = document.documentElement.getAttribute("data-palette") || "coffee";
+  const pal = document.documentElement.getAttribute("data-palette") || "ikon";
   const mode = document.documentElement.getAttribute("data-theme") || "light";
   document.querySelectorAll("[data-pal]").forEach(el => {
     el.dataset.active = (el.dataset.pal === pal);
@@ -1510,13 +1510,13 @@ function syncThemeUI() {
     el.dataset.active = (el.dataset.mode === mode);
   });
   const meta = document.getElementById("meta-theme-color");
-  if (meta) meta.setAttribute("content", THEME_COLORS[`${pal}:${mode}`] || "#261D17");
+  if (meta) meta.setAttribute("content", THEME_COLORS[`${pal}:${mode}`] || "#4285F4");
 }
 function initTheme() {
   const savedMode = localStorage.getItem(THEME_KEY);
   const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   const mode = savedMode || (prefersDark ? "dark" : "light");
-  const pal = localStorage.getItem(PALETTE_KEY) || "coffee";
+  const pal = localStorage.getItem(PALETTE_KEY) || "ikon";
   document.documentElement.setAttribute("data-palette", pal);
   document.documentElement.setAttribute("data-theme", mode);
   syncThemeUI();
@@ -2452,6 +2452,7 @@ function recalcQuickTotal() {
 }
 
 function openQuickAdd() {
+  if (!isOwner()) return;
   document.getElementById("q-tarih").value = new Date().toISOString().slice(0, 10);
   document.getElementById("q-yayin").value = "";
   document.getElementById("q-ad").value = "";
@@ -2508,6 +2509,7 @@ function readQuickForm() {
 }
 
 function saveQuickDraft() {
+  if (!isOwner()) return;
   const st = document.getElementById("quick-status");
   const rec = readQuickForm();
   if (!rec) {
@@ -2526,6 +2528,7 @@ function saveQuickDraft() {
 }
 
 async function copyQuickForChat() {
+  if (!isOwner()) return;
   const st = document.getElementById("quick-status");
   const rec = readQuickForm();
   if (!rec) {
@@ -2549,6 +2552,7 @@ async function copyQuickForChat() {
 }
 
 function deleteLocalDraft(id) {
+  if (!isOwner()) return;
   const next = loadDrafts().filter(d => d.id !== id);
   saveDrafts(next);
   mergeDraftsIntoData();
@@ -2569,7 +2573,7 @@ function triggerDownload(filename, content, mime) {
 }
 
 function exportCSV() {
-  if (!DATA) return;
+  if (!DATA || !isOwner()) return;
   const cols = ["ID", "Tarih", "Sezon", "Tur", "Yayin", "Ad", "ToplamNet", "TYT_TR", "TYT_SOS", "MAT", "Geo", "TYT_FEN", "AYT_FIZ", "AYT_KIM", "AYT_BIY", "Siralama", "Not"];
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [cols.join(";")];
@@ -2585,7 +2589,7 @@ function exportCSV() {
 }
 
 function exportJSON() {
-  if (!DATA) return;
+  if (!DATA || !isOwner()) return;
   const day = new Date().toISOString().slice(0, 10);
   const out = {
     exported_at: new Date().toISOString(),
