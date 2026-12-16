@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#261D17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YKS Pano" />
+  <title>YKS Gelişim Panosu</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F5EFE6;
+      --bg-glow-1: rgba(217, 155, 38, 0.14);
+      --bg-glow-2: rgba(166, 124, 82, 0.12);
+      --card: #FFFDF9;
+      --surface: #EDE4D7;
+      --surface-hover: #E4D7C5;
+      --fg: #261D17;
+      --fg-soft: #4A3B31;
+      --muted: #7F6D5E;
+      --border: #E5D9C8;
+      --espresso: #261D17;
+      --espresso-hover: #362A22;
+      --espresso-fg: #FAF5EE;
+      --gold: #E5B03B;
+      --gold-strong: #C98E1D;
+      --gold-fg: #231912;
+      --gold-soft: rgba(229, 176, 59, 0.16);
+      --sage: #4B7A5D;
+      --sage-soft: rgba(75, 122, 93, 0.14);
+      --terra: #C2573D;
+      --terra-soft: rgba(194, 87, 61, 0.14);
+      --c1: #261D17;
+      --c2: #B7895C;
+      --c3: #D4962A;
+      --c4: #4B7A5D;
+      --shadow: 0 10px 30px -12px rgba(48, 33, 21, 0.12), 0 2px 6px -2px rgba(48, 33, 21, 0.06);
+      --shadow-sm: 0 4px 14px -6px rgba(48, 33, 21, 0.10);
+      --radius: 20px;
+      --radius-sm: 14px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #17120F;
+      --bg-glow-1: rgba(232, 174, 60, 0.10);
+      --bg-glow-2: rgba(164, 114, 72, 0.09);
+      --card: #211A16;
+      --surface: #2B221D;
+      --surface-hover: #362B24;
+      --fg: #F6EFE6;
+      --fg-soft: #DFD2C3;
+      --muted: #A99787;
+      --border: #382D25;
+      --espresso: #2D231D;
+      --espresso-hover: #3B2E26;
+      --espresso-fg: #FAF5EE;
+      --gold: #EBB844;
+      --gold-strong: #F2C45A;
+      --gold-fg: #1F1610;
+      --gold-soft: rgba(235, 184, 68, 0.16);
+      --sage: #6FA984;
+      --sage-soft: rgba(111, 169, 132, 0.16);
+      --terra: #E27A61;
+      --terra-soft: rgba(226, 122, 97, 0.16);
+      --c1: #EBB844;
+      --c2: #A68263;
+      --c3: #E27A61;
+      --c4: #6FA984;
+      --shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55);
+      --shadow-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100dvh;
+    }
+
+    body {
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -5%, var(--bg-glow-1), transparent 65%),
+        radial-gradient(ellipse 70% 55% at 90% 10%, var(--bg-glow-2), transparent 65%);
+      background-attachment: fixed;
+    }
+
+    .serif { font-family: 'Fraunces', Georgia, serif; }
+    .num { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Lock Screen */
+    .lock-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .lock-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 32px 26px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .lock-badge {
+      width: 64px;
+      height: 64px;
+      border-radius: 20px;
+      background: var(--espresso);
+      color: var(--gold);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      margin-bottom: 16px;
+      border: 1.5px solid rgba(229, 176, 59, 0.45);
+      box-shadow: var(--shadow-sm);
+    }
+    .lock-title { font-size: 24px; font-weight: 700; margin: 0 0 6px; letter-spacing: -0.02em; }
+    .lock-sub { font-size: 13px; color: var(--muted); margin: 0 0 22px; line-height: 1.5; }
+    .lock-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 15px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .lock-input:focus { border-color: var(--gold-strong); }
+    .lock-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: none;
+      background: var(--gold);
+      color: var(--gold-fg);
+      font-weight: 700;
+      font-size: 15px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .lock-btn:active { transform: scale(0.985); }
+    .lock-err { margin-top: 12px; font-size: 13px; color: var(--terra); min-height: 18px; font-weight: 500; }
+
+    /* App Shell */
+    .shell {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 18px 16px calc(92px + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 768px) {
+      .shell { padding: 28px 28px 48px; }
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border-radius: 14px;
+      background: var(--espresso);
+      border: 1.5px solid rgba(229, 176, 59, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold);
+      box-shadow: var(--shadow-sm);
+    }
+    .brand-title {
+      font-size: 20px;
+      line-height: 1.15;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 3px 0 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover { background: var(--surface); }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* Desktop Nav Pills */
+    .desktop-nav {
+      display: none;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 5px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-sm);
+      width: fit-content;
+    }
+    @media (min-width: 768px) { .desktop-nav { display: inline-flex; } }
+
+    .nav-pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .nav-pill[data-active="true"] {
+      background: var(--espresso);
+      color: var(--espresso-fg);
+      box-shadow: 0 4px 12px -4px rgba(38, 29, 23, 0.35);
+    }
+
+    /* Mobile Bottom Tab Bar */
+    .mobile-nav {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      z-index: 40;
+      background: rgba(38, 29, 23, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(229, 176, 59, 0.22);
+      border-radius: 20px;
+      padding: 6px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      box-shadow: 0 14px 36px -8px rgba(20, 13, 8, 0.45);
+    }
+    @media (min-width: 768px) { .mobile-nav { display: none; } }
+
+    .mnav-btn {
+      border: none;
+      background: transparent;
+      color: rgba(250, 245, 238, 0.65);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 8px 4px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mnav-btn svg { width: 18px; height: 18px; }
+    .mnav-btn[data-active="true"] {
+      background: var(--gold);
+      color: var(--gold-fg);
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    @media (min-width: 768px) { .card { padding: 22px; } }
+
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 768px) { .grid-2 { grid-template-columns: 1fr 1fr; gap: 16px; } }
+    .grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (min-width: 768px) { .grid-4 { grid-template-columns: repeat(4, 1fr); gap: 14px; } }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .section-title { font-size: 16px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+    .section-sub { font-size: 12px; color: var(--muted); margin: 3px 0 0; }
+
+    /* Hero Progress Card */
+    .hero-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--fg-soft);
+    }
+    .tag.gold { background: var(--gold-soft); color: var(--gold-strong); }
+    .tag.sage { background: var(--sage-soft); color: var(--sage); }
+    .tag.terra { background: var(--terra-soft); color: var(--terra); }
+
+    .big-num {
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+    .big-denom { font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+    .prog-track {
+      width: 100%;
+      height: 10px;
+      background: var(--surface);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--c2), var(--gold));
+      transition: width 0.5s ease;
+    }
+    .prog-fill.ayt {
+      background: linear-gradient(90deg, var(--sage), var(--gold));
+    }
+    .journey-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .journey-strip b { color: var(--fg); }
+
+    /* Mini KPI */
+    .kpi-mini {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-mini-label { font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+    .kpi-mini-val { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi-mini-sub { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Avenox-inspired Espresso Hub Pills */
+    .hub-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (min-width: 768px) {
+      .hub-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    }
+    .hub-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--espresso);
+      color: var(--espresso-fg);
+      border: 1px solid rgba(229, 176, 59, 0.18);
+      text-decoration: none;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      width: 100%;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.14s, background 0.14s, border-color 0.14s;
+    }
+    .hub-pill:hover {
+      background: var(--espresso-hover);
+      border-color: rgba(229, 176, 59, 0.55);
+      transform: translateY(-1px);
+    }
+    .hub-pill:active { transform: scale(0.99); }
+    .hub-pill.featured {
+      background: var(--gold);
+      color: var(--gold-fg);
+      border-color: rgba(38, 29, 23, 0.25);
+    }
+    .hub-pill.featured:hover { filter: brightness(1.03); background: var(--gold); }
+    .hub-pill-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .hub-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 16px;
+    }
+    .hub-pill.featured .hub-icon { background: rgba(38, 29, 23, 0.12); }
+    .hub-title { font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .hub-desc { font-size: 11.5px; opacity: 0.74; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hub-arrow { font-size: 16px; font-weight: 700; opacity: 0.8; flex-shrink: 0; }
+
+    /* Filter Pills */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 2px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s;
+    }
+    .seg-btn[data-active="true"] {
+      background: var(--card);
+      color: var(--fg);
+      box-shadow: 0 2px 6px rgba(38, 29, 23, 0.10);
+    }
+
+    /* Legend & Charts */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dot-hollow { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--c2); background: var(--card); display: inline-block; }
+    .diamond { width: 8px; height: 8px; transform: rotate(45deg); background: var(--terra); display: inline-block; }
+    .dash-line { width: 14px; border-top: 2px dashed var(--sage); display: inline-block; }
+
+    .chart-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+    svg text { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11.5px; }
+
+    /* Tap-to-Inspect Drawer under Chart (Mobile-friendly!) */
+    .inspect-bar {
+      margin-top: 10px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .inspect-title { font-weight: 700; color: var(--fg); }
+    .inspect-meta { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+    .inspect-net { font-size: 20px; font-weight: 700; color: var(--gold-strong); }
+
+    /* Subject Comparison Bars */
+    .sbar-item { display: flex; flex-direction: column; gap: 6px; }
+    .sbar-head { display: flex; justify-content: space-between; font-size: 12.5px; }
+    .sbar-tracks { display: flex; flex-direction: column; gap: 4px; }
+    .sbar-bg { width: 100%; height: 7px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+    .sbar-bg.tall { height: 9px; }
+    .sbar-fill-old { height: 100%; border-radius: 999px; background: var(--c2); opacity: 0.72; }
+    .sbar-fill-new { height: 100%; border-radius: 999px; background: var(--c1); }
+
+    /* Tables */
+    .tbl-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      padding: 8px 10px 10px 0;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 10px 10px 0;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    .r { text-align: right; }
+    .nowrap { white-space: nowrap; }
+
+    /* Search input */
+    .search-box {
+      width: 100%;
+      max-width: 280px;
+      padding: 9px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--gold-strong); }
+
+    /* Official ÖSYM Cards */
+    .osym-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .osym-card.highlight {
+      border-color: rgba(229, 176, 59, 0.65);
+      background: linear-gradient(160deg, var(--card), var(--gold-soft));
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 24px;
+      padding-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Lock Screen (shown until decrypted) -->
+  <div id="lock-screen" class="lock-wrap hidden">
+    <div class="lock-card">
+      <div class="lock-badge">✦</div>
+      <h1 class="lock-title serif">YKS Gelişim Panosu</h1>
+      <p class="lock-sub">Kişisel sınav verileri AES-256 ile şifrelidir. Devam etmek için erişim anahtarını gir.</p>
+      <form id="unlock-form" onsubmit="handleUnlock(event)">
+        <input id="pass-input" class="lock-input" type="password" placeholder="Erişim parolası..." autocomplete="current-password" required />
+        <button class="lock-btn" type="submit">Kilidi Aç</button>
+      </form>
+      <div id="lock-err" class="lock-err"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="app" class="shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 20h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16V4"/>
+          </svg>
+        </div>
+        <div style="min-width:0">
+          <h1 id="app-title" class="brand-title serif">YKS Gelişim Üssü</h1>
+          <p id="app-subtitle" class="brand-sub">—</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+        <button class="icon-btn hidden" id="lock-btn" onclick="lockApp()" title="Panoyu kilitle" aria-label="Panoyu kilitle">🔒</button>
+      </div>
+    </header>
+
+    <!-- Desktop Tabs -->
+    <nav class="desktop-nav" aria-label="Bölümler">
+      <button class="nav-pill" data-view="HUB" data-active="true" onclick="setView('HUB')">Özet</button>
+      <button class="nav-pill" data-view="TYT" data-active="false" onclick="setView('TYT')" id="dtab-tyt">TYT / MSÜ</button>
+      <button class="nav-pill" data-view="AYT" data-active="false" onclick="setView('AYT')" id="dtab-ayt">AYT Sayısal</button>
+      <button class="nav-pill" data-view="OSYM" data-active="false" onclick="setView('OSYM')">ÖSYM & Arşiv</button>
+    </nav>
+
+    <!-- View: HUB -->
+    <main id="view-hub" class="stack"></main>
+
+    <!-- View: TYT / AYT Charts -->
+    <main id="view-charts" class="stack hidden">
+      <div class="filter-row">
+        <div class="seg-group" id="season-pills">
+          <button class="seg-btn" data-season="ALL" data-active="true" onclick="setSeason('ALL')">Tümü</button>
+          <button class="seg-btn" data-season="2026-27" data-active="false" onclick="setSeason('2026-27')">2026–27</button>
+          <button class="seg-btn" data-season="2025-26" data-active="false" onclick="setSeason('2025-26')">2025–26</button>
+          <button class="seg-btn" data-season="2024-25" data-active="false" onclick="setSeason('2024-25')">2024–25</button>
+        </div>
+        <button class="seg-btn" style="background:var(--card);border:1px solid var(--border);color:var(--fg)" id="sort-btn" onclick="toggleSort()">Eskiden Yeniye ↑</button>
+      </div>
+
+      <section id="kpi-strip" class="grid-4"></section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2 id="timeline-title" class="section-title serif">Zaman Çizgisi</h2>
+            <p class="section-sub">Detayı görmek için grafikteki herhangi bir noktaya dokun</p>
+          </div>
+          <div class="legend">
+            <span class="leg-item"><span class="dot" style="background:var(--c2)"></span>2024–25</span>
+            <span class="leg-item"><span class="dot" style="background:var(--c3)"></span>2025–26</span>
+            <span class="leg-item"><span class="dot" style="background:var(--c1)"></span>2026–27</span>
+            <span class="leg-item"><span class="dot-hollow"></span>Özet tablo</span>
+            <span class="leg-item"><span class="diamond"></span>Resmî ÖSYM</span>
+            <span class="leg-item"><span class="dash-line"></span>Hedef</span>
+          </div>
+        </div>
+        <div class="chart-scroll"><div id="timeline-svg"></div></div>
+        <div id="inspect-box" class="inspect-bar"></div>
+      </section>
+
+      <section class="grid-2">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title serif">Sezon Kıyaslaması</h2>
+              <p class="section-sub">2024–25 vs 2026–27 ders ortalamaları</p>
+            </div>
+          </div>
+          <div id="season-bars" class="stack" style="gap:12px"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title serif">Ders Gelişim Eğrileri</h2>
+              <p class="section-sub">Ders kırılımı bulunan denemeler</p>
+            </div>
+            <div id="sub-legend" class="legend"></div>
+          </div>
+          <div class="chart-scroll"><div id="sub-svg"></div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2 id="subtable-title" class="section-title serif">Sınav Listesi</h2>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead id="subtable-head"></thead>
+            <tbody id="subtable-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- View: OSYM & Archive -->
+    <main id="view-osym" class="stack hidden"></main>
+
+    <div class="footer-note">✦ YKS Gelişim Panosu · <span id="footer-updated">—</span></div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobile-nav" class="mobile-nav hidden" aria-label="Alt menü">
+    <button class="mnav-btn" data-view="HUB" data-active="true" onclick="setView('HUB')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+      <span>Özet</span>
+    </button>
+    <button class="mnav-btn" data-view="TYT" data-active="false" onclick="setView('TYT')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-6"/></svg>
+      <span>TYT</span>
+    </button>
+    <button class="mnav-btn" data-view="AYT" data-active="false" onclick="setView('AYT')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+      <span>AYT</span>
+    </button>
+    <button class="mnav-btn" data-view="OSYM" data-active="false" onclick="setView('OSYM')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <span>ÖSYM</span>
+    </button>
+  </nav>
+
+<script>
+const STORAGE_KEY = "yks_pano_key_v1";
+const THEME_KEY = "yks_pano_theme_v1";
+let DATA = null;
+let state = { view: "HUB", season: "ALL", asc: true, selectedId: null, search: "" };
+
+const MONTHS = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
+
+function fmtDateShort(iso) {
+  const [y, m, d] = iso.split("-");
+  return `${parseInt(d,10)} ${MONTHS[parseInt(m,10)-1]} '${y.slice(2)}`;
+}
+function fmtNum(v) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  const r = Math.round(v * 100) / 100;
+  return r.toLocaleString("tr-TR", { minimumFractionDigits: Number.isInteger(r) ? 0 : 2, maximumFractionDigits: 2 });
+}
+function avg(arr) {
+  const valid = arr.filter(v => v !== null && v !== undefined && !Number.isNaN(v));
+  return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
+}
+
+// Theme
+function initTheme() {
+  const saved = localStorage.getItem(THEME_KEY);
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const theme = saved || (prefersDark ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", theme);
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", cur);
+  localStorage.setItem(THEME_KEY, cur);
+  if (DATA) render();
+}
+
+// AES-256-GCM Decryption (Web Crypto API)
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function decryptBundle(bundle, passphrase) {
+  const enc = new TextEncoder();
+  const keyMat = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const salt = b64ToBytes(bundle.salt);
+  const iv = b64ToBytes(bundle.iv);
+  const ct = b64ToBytes(bundle.ciphertext);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: bundle.iterations || 250000, hash: "SHA-256" },
+    keyMat,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"]
+  );
+  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+async function tryUnlockWithKey(passphrase, persist) {
+  const res = await fetch("./data.enc.json", { cache: "no-store" });
+  if (!res.ok) throw new Error("Veri dosyası okunamadı.");
+  const bundle = await res.json();
+  const decoded = await decryptBundle(bundle, passphrase);
+  if (persist) localStorage.setItem(STORAGE_KEY, passphrase);
+  DATA = decoded;
+  document.getElementById("lock-screen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("mobile-nav").classList.remove("hidden");
+  document.getElementById("lock-btn").classList.remove("hidden");
+  bootDashboard();
+}
+
+async function handleUnlock(ev) {
+  ev.preventDefault();
+  const inp = document.getElementById("pass-input");
+  const err = document.getElementById("lock-err");
+  err.textContent = "Açılıyor...";
+  try {
+    await tryUnlockWithKey(inp.value.trim(), true);
+    err.textContent = "";
+    inp.value = "";
+  } catch (e) {
+    err.textContent = "Parola hatalı veya veri çözülemedi.";
+  }
+}
+
+function lockApp() {
+  localStorage.removeItem(STORAGE_KEY);
+  DATA = null;
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("mobile-nav").classList.add("hidden");
+  document.getElementById("lock-screen").classList.remove("hidden");
+  document.getElementById("lock-err").textContent = "";
+}
+
+async function bootstrap() {
+  initTheme();
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+  // Local embedded preview mode (no lock needed)
+  if (window.__EMBEDDED_PAYLOAD__) {
+    DATA = window.__EMBEDDED_PAYLOAD__;
+    document.getElementById("app").classList.remove("hidden");
+    document.getElementById("mobile-nav").classList.remove("hidden");
+    bootDashboard();
+    return;
+  }
+  // Check #k=... magic hash unlock
+  let hashKey = "";
+  if (location.hash && location.hash.includes("k=")) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    hashKey = (params.get("k") || "").trim();
+    if (hashKey) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  }
+  const savedKey = hashKey || localStorage.getItem(STORAGE_KEY) || "";
+  if (savedKey) {
+    try {
+      await tryUnlockWithKey(savedKey, true);
+      return;
+    } catch (_) {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }
+  document.getElementById("lock-screen").classList.remove("hidden");
+}
+
+function bootDashboard() {
+  const tytCount = DATA.exams.filter(e => e.tur === "TYT").length;
+  const aytCount = DATA.exams.filter(e => e.tur === "AYT").length;
+  document.getElementById("app-title").textContent = DATA.profile.title;
+  document.getElementById("app-subtitle").textContent = `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`;
+  document.getElementById("dtab-tyt").textContent = `TYT / MSÜ (${tytCount})`;
+  document.getElementById("dtab-ayt").textContent = `AYT Sayısal (${aytCount})`;
+  document.getElementById("footer-updated").textContent = `Güncelleme: ${DATA.updated_at} · ${DATA.exams.length} kayıt`;
+  render();
+}
+
+function setView(v) {
+  state.view = v;
+  state.selectedId = null;
+  document.querySelectorAll("[data-view]").forEach(el => {
+    el.dataset.active = (el.dataset.view === v);
+  });
+  document.getElementById("view-hub").classList.toggle("hidden", v !== "HUB");
+  document.getElementById("view-charts").classList.toggle("hidden", !(v === "TYT" || v === "AYT"));
+  document.getElementById("view-osym").classList.toggle("hidden", v !== "OSYM");
+  render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function setSeason(s) {
+  state.season = s;
+  state.selectedId = null;
+  document.querySelectorAll("[data-season]").forEach(el => {
+    el.dataset.active = (el.dataset.season === s);
+  });
+  render();
+}
+
+function toggleSort() {
+  state.asc = !state.asc;
+  document.getElementById("sort-btn").textContent = state.asc ? "Eskiden Yeniye ↑" : "Yeniden Eskiye ↓";
+  render();
+}
+
+function getFiltered(tur) {
+  return DATA.exams.filter(e => {
+    if (e.tur !== tur) return false;
+    if (state.season !== "ALL" && e.sezon !== state.season) return false;
+    return true;
+  });
+}
+
+function renderHub() {
+  const box = document.getElementById("view-hub");
+  const tytAll = DATA.exams.filter(e => e.tur === "TYT");
+  const aytAll = DATA.exams.filter(e => e.tur === "AYT");
+  const tyt26 = tytAll.filter(e => e.sezon === "2026-27");
+  const ayt26 = aytAll.filter(e => e.sezon === "2026-27");
+  const tyt24 = tytAll.filter(e => e.sezon === "2024-25" && !e.osym);
+  const ayt24 = aytAll.filter(e => e.sezon === "2024-25" && !e.osym);
+
+  const tytAvg26 = avg(tyt26.map(e => e.toplam));
+  const tytAvg24 = avg(tyt24.map(e => e.toplam));
+  const tytBest = tytAll.reduce((a, b) => b.toplam > a.toplam ? b : a);
+  const tytPct = Math.min(100, Math.round((tytAvg26 / DATA.targets.TYT) * 100));
+
+  const aytAvg26 = avg(ayt26.map(e => e.toplam));
+  const aytAvg24 = avg(ayt24.map(e => e.toplam));
+  const aytBest = aytAll.reduce((a, b) => b.toplam > a.toplam ? b : a);
+  const aytPct = Math.min(100, Math.round((aytAvg26 / DATA.targets.AYT) * 100));
+
+  box.innerHTML = `
+    <section class="grid-2">
+      <div class="hero-card">
+        <div class="hero-top">
+          <span class="tag gold">TYT · 2026–27 Ortalaması</span>
+          <span class="tag sage">Hedef: ${DATA.targets.TYT}</span>
+        </div>
+        <div>
+          <span class="big-num num">${fmtNum(tytAvg26)}</span>
+          <span class="big-denom num">/ ${DATA.targets.TYT} net</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" style="width:${tytPct}%"></div></div>
+        <div class="journey-strip num">
+          <span>11. Sınıf <b>${DATA.profile.grade11_tyt_avg}</b></span> →
+          <span>12. Sınıf <b>${fmtNum(tytAvg24)}</b></span> →
+          <span>2026 YKS <b>88,75</b></span> →
+          <span>Rekor <b>${fmtNum(tytBest.toplam)}</b></span>
+        </div>
+      </div>
+
+      <div class="hero-card">
+        <div class="hero-top">
+          <span class="tag gold">AYT Sayısal · 2026–27</span>
+          <span class="tag sage">Hedef: ${DATA.targets.AYT}</span>
+        </div>
+        <div>
+          <span class="big-num num">${fmtNum(aytAvg26)}</span>
+          <span class="big-denom num">/ ${DATA.targets.AYT} net</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill ayt" style="width:${aytPct}%"></div></div>
+        <div class="journey-strip num">
+          <span>12. Sınıf <b>${fmtNum(aytAvg24)}</b></span> →
+          <span>2025 YKS <b>50,50</b></span> →
+          <span>2026 YKS <b>53,00</b></span> →
+          <span>Son <b>${fmtNum(aytBest.toplam)}</b></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-4">
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">Toplam Sınav</div>
+        <div class="kpi-mini-val num">${DATA.exams.length}</div>
+        <div class="kpi-mini-sub">${tytAll.length} TYT/MSÜ · ${aytAll.length} AYT</div>
+      </div>
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">Diploma & OBP</div>
+        <div class="kpi-mini-val num">${DATA.profile.obp}</div>
+        <div class="kpi-mini-sub">Diploma ${DATA.profile.diploma} (+56,9 puan)</div>
+      </div>
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">2026 DHBT</div>
+        <div class="kpi-mini-val num" style="color:var(--gold-strong)">TR 173.</div>
+        <div class="kpi-mini-sub">88,90 puan · 37.206 aday</div>
+      </div>
+      <div class="kpi-mini">
+        <div class="kpi-mini-label">2026 KPSS P94</div>
+        <div class="kpi-mini-val num" style="color:var(--sage)">%0,87</div>
+        <div class="kpi-mini-sub">83,64 · 21.528 / 2,46M</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title serif">Hızlı Erişim Üssü</h2>
+          <p class="section-sub">Grafikler, resmî ÖSYM karneleri ve Drive klasörlerin tek noktada</p>
+        </div>
+      </div>
+      <div class="hub-pills">
+        <button class="hub-pill featured" onclick="setView('TYT')">
+          <div class="hub-pill-left">
+            <div class="hub-icon">📈</div>
+            <div style="min-width:0">
+              <div class="hub-title">TYT / MSÜ Gelişim Grafikleri</div>
+              <div class="hub-desc">${tytAll.length} sınav · 3 sezon zaman çizgisi & ders kırılımı</div>
+            </div>
+          </div>
+          <span class="hub-arrow">↗</span>
+        </button>
+
+        <button class="hub-pill" onclick="setView('AYT')">
+          <div class="hub-pill-left">
+            <div class="hub-icon">🎯</div>
+            <div style="min-width:0">
+              <div class="hub-title">AYT Sayısal Gelişim Grafikleri</div>
+              <div class="hub-desc">${aytAll.length} sınav · Mat, Fizik, Kimya, Biyoloji analizi</div>
+            </div>
+          </div>
+          <span class="hub-arrow">↗</span>
+        </button>
+
+        <button class="hub-pill" onclick="setView('OSYM')">
+          <div class="hub-pill-left">
+            <div class="hub-icon">🏛️</div>
+            <div style="min-width:0">
+              <div class="hub-title">Resmî ÖSYM Karneleri & Arşiv</div>
+              <div class="hub-desc">7 resmî sınav (YKS, MSÜ, KPSS, DHBT) + tam arama</div>
+            </div>
+          </div>
+          <span class="hub-arrow">↗</span>
+        </button>
+
+        ${DATA.links.map(l => `
+          <a class="hub-pill" href="${l.url}" target="_blank" rel="noopener noreferrer">
+            <div class="hub-pill-left">
+              <div class="hub-icon">${l.icon}</div>
+              <div style="min-width:0">
+                <div class="hub-title">${l.title}</div>
+                <div class="hub-desc">${l.desc}</div>
+              </div>
+            </div>
+            <span class="hub-arrow">↗</span>
+          </a>
+        `).join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderKPIStrip(tur) {
+  const allT = DATA.exams.filter(e => e.tur === tur);
+  const s24 = allT.filter(e => e.sezon === "2024-25" && !e.osym);
+  const s26 = allT.filter(e => e.sezon === "2026-27");
+  const cur = getFiltered(tur);
+  const avg24 = avg(s24.map(e => e.toplam));
+  const avg26 = avg(s26.map(e => e.toplam));
+  const jump = (avg24 !== null && avg26 !== null) ? (avg26 - avg24) : null;
+  const best = cur.length ? cur.reduce((a, b) => b.toplam > a.toplam ? b : a) : null;
+  const last = cur.length ? cur[cur.length - 1] : null;
+  const tgt = DATA.targets[tur];
+
+  document.getElementById("kpi-strip").innerHTML = `
+    <div class="kpi-mini">
+      <div class="kpi-mini-label">2026–27 Ort.</div>
+      <div class="kpi-mini-val num">${fmtNum(avg26)}</div>
+      <div class="kpi-mini-sub">12. sınıf ort: ${fmtNum(avg24)}</div>
+    </div>
+    <div class="kpi-mini">
+      <div class="kpi-mini-label">Sezon Sıçraması</div>
+      <div class="kpi-mini-val num" style="color:var(--sage)">${jump !== null ? "+" + fmtNum(jump) : "—"}</div>
+      <div class="kpi-mini-sub">Rekor: ${best ? fmtNum(best.toplam) + " (" + best.yayin + ")" : "—"}</div>
+    </div>
+    <div class="kpi-mini">
+      <div class="kpi-mini-label">Son Sınav</div>
+      <div class="kpi-mini-val num">${last ? fmtNum(last.toplam) : "—"}</div>
+      <div class="kpi-mini-sub">${last ? last.yayin + " · " + fmtDateShort(last.tarih) : "—"}</div>
+    </div>
+    <div class="kpi-mini">
+      <div class="kpi-mini-label">Hedef (${tgt})</div>
+      <div class="kpi-mini-val num" style="color:var(--gold-strong)">${last ? "-" + fmtNum(tgt - last.toplam) : "—"}</div>
+      <div class="kpi-mini-sub">Rekora kalan: ${best ? "-" + fmtNum(tgt - best.toplam) : "—"}</div>
+    </div>
+  `;
+}
+
+function renderInspect(d) {
+  const box = document.getElementById("inspect-box");
+  if (!d) { box.innerHTML = ""; return; }
+  const subText = d.ozet
+    ? "Genel özet tablo (ders kırılımı yok)"
+    : (d.tur === "TYT"
+        ? `TR <b>${fmtNum(d.tr)}</b> · SOS <b>${fmtNum(d.sos)}</b> · MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FEN <b>${fmtNum(d.fen)}</b>`
+        : `MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FİZ <b>${fmtNum(d.fiz)}</b> · KİM <b>${fmtNum(d.kim)}</b> · BİY <b>${fmtNum(d.biy)}</b>`);
+  box.innerHTML = `
+    <div style="min-width:0;flex:1">
+      <div class="inspect-title">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
+      <div class="inspect-meta">${d.tarih} · ${d.sezon}${d.rank && d.rank !== "—" ? " · " + d.rank : ""}</div>
+      <div style="margin-top:5px" class="num">${subText}</div>
+    </div>
+    <div class="inspect-net num">${fmtNum(d.toplam)} <span style="font-size:12px;font-weight:600;color:var(--muted)">net</span></div>
+  `;
+}
+
+function renderTimeline(tur) {
+  const data = getFiltered(tur);
+  document.getElementById("timeline-title").textContent = `${tur === "TYT" ? "TYT / MSÜ (120 Soru)" : "AYT Sayısal (80 Soru)"} Zaman Çizgisi`;
+  const wrap = document.getElementById("timeline-svg");
+  if (!data.length) {
+    wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted);font-size:13px">Bu sezonda sınav yok.</div>`;
+    renderInspect(null);
+    return;
+  }
+
+  let selected = data.find(x => x.id === state.selectedId) || data[data.length - 1];
+  state.selectedId = selected.id;
+  renderInspect(selected);
+
+  const W = Math.max(660, data.length * 48 + 90);
+  const H = 285;
+  const pad = { top: 28, right: 32, bottom: 60, left: 42 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const nets = data.map(d => d.toplam);
+  const tgt = DATA.targets[tur];
+  const minVal = Math.max(0, Math.floor((Math.min(...nets) - 8) / 5) * 5);
+  const maxVal = Math.min(tur === "TYT" ? 120 : 80, Math.max(tgt + 5, Math.ceil((Math.max(...nets) + 6) / 5) * 5));
+
+  const xAt = i => data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
+  const yAt = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
+
+  let svg = "";
+  const step = (maxVal - minVal) > 50 ? 10 : 5;
+  for (let v = minVal; v <= maxVal; v += step) {
+    const y = yAt(v);
+    svg += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3" />`;
+    svg += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)">${v}</text>`;
+  }
+
+  // Target line
+  const yTgt = yAt(tgt);
+  svg += `<line x1="${pad.left}" y1="${yTgt}" x2="${W - pad.right}" y2="${yTgt}" stroke="var(--sage)" stroke-width="1.75" stroke-dasharray="6 4" />`;
+  svg += `<text x="${W - pad.right - 2}" y="${yTgt - 6}" text-anchor="end" fill="var(--sage)" font-weight="700">Hedef ${tgt}</text>`;
+
+  // Highlight 2026-27 zone
+  const idx26 = data.findIndex(d => d.sezon === "2026-27");
+  if (idx26 > 0) {
+    const xDiv = (xAt(idx26 - 1) + xAt(idx26)) / 2;
+    svg += `<rect x="${xDiv}" y="${pad.top}" width="${W - pad.right - xDiv}" height="${plotH}" fill="var(--gold)" opacity="0.08" rx="6" />`;
+    svg += `<line x1="${xDiv}" y1="${pad.top}" x2="${xDiv}" y2="${pad.top + plotH}" stroke="var(--gold-strong)" stroke-width="1.3" stroke-dasharray="5 4" />`;
+    svg += `<text x="${xDiv + 6}" y="${pad.top + 14}" fill="var(--gold-strong)" font-weight="700">2026–27 →</text>`;
+  }
+
+  // Segments by season
+  const segs = [];
+  let curSeg = [];
+  data.forEach((d, i) => {
+    if (curSeg.length && data[curSeg[curSeg.length - 1]].sezon !== d.sezon) {
+      segs.push(curSeg); curSeg = [i];
+    } else curSeg.push(i);
+  });
+  if (curSeg.length) segs.push(curSeg);
+
+  for (let s = 0; s < segs.length - 1; s++) {
+    const a = segs[s][segs[s].length - 1], b = segs[s + 1][0];
+    svg += `<line x1="${xAt(a)}" y1="${yAt(data[a].toplam)}" x2="${xAt(b)}" y2="${yAt(data[b].toplam)}" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.55" />`;
+  }
+
+  segs.forEach(seg => {
+    const sz = data[seg[0]].sezon;
+    const col = sz === "2026-27" ? "var(--c1)" : (sz === "2025-26" ? "var(--c3)" : "var(--c2)");
+    if (seg.length >= 2) {
+      const pts = seg.map(i => `${xAt(i)},${yAt(data[i].toplam)}`).join(" ");
+      svg += `<polyline fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${pts}" />`;
+    }
+  });
+
+  // Points
+  data.forEach((d, i) => {
+    const cx = xAt(i), cy = yAt(d.toplam);
+    const col = d.osym ? "var(--terra)" : (d.sezon === "2026-27" ? "var(--c1)" : (d.sezon === "2025-26" ? "var(--c3)" : "var(--c2)"));
+    const isSel = d.id === state.selectedId;
+    const shape = d.osym
+      ? `<rect x="${cx-5.5}" y="${cy-5.5}" width="11" height="11" transform="rotate(45 ${cx} ${cy})" fill="var(--terra)" stroke="var(--card)" stroke-width="2" />`
+      : `<circle cx="${cx}" cy="${cy}" r="${isSel ? 6.5 : 4.8}" fill="${d.ozet ? 'var(--card)' : col}" stroke="${d.ozet ? col : 'var(--card)'}" stroke-width="${d.ozet ? 2.4 : 2}" />`;
+    svg += `
+      <g style="cursor:pointer" data-eid="${d.id}">
+        ${isSel ? `<circle cx="${cx}" cy="${cy}" r="11" fill="var(--gold)" opacity="0.25" />` : ""}
+        <circle cx="${cx}" cy="${cy}" r="16" fill="transparent" />
+        ${shape}
+        <text x="${cx}" y="${cy - 11}" text-anchor="middle" fill="var(--fg)" font-weight="${isSel || d.osym ? 700 : 600}">${fmtNum(d.toplam)}</text>
+        <text x="${cx}" y="${H - pad.bottom + 18}" text-anchor="middle" fill="var(--muted)">${fmtDateShort(d.tarih)}</text>
+        <text x="${cx}" y="${H - pad.bottom + 34}" text-anchor="middle" fill="var(--muted)">${d.yayin.slice(0, 9)}</text>
+      </g>
+    `;
+  });
+
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${W}px;height:auto;display:block">${svg}</svg>`;
+  // Auto-scroll right to latest exam on first load
+  const scroller = wrap.parentElement;
+  if (scroller && !scroller.dataset.scrolled) {
+    scroller.scrollLeft = scroller.scrollWidth;
+    scroller.dataset.scrolled = "1";
+  }
+
+  wrap.querySelectorAll("g[data-eid]").forEach(g => {
+    const pick = () => {
+      state.selectedId = g.dataset.eid;
+      const found = data.find(x => x.id === state.selectedId);
+      renderInspect(found);
+      wrap.querySelectorAll("g[data-eid]").forEach(el => {
+        el.style.opacity = (el.dataset.eid === state.selectedId) ? "1" : "0.78";
+      });
+    };
+    g.addEventListener("click", pick);
+    g.addEventListener("mouseenter", pick);
+  });
+}
+
+function renderSeasonBars(tur) {
+  const allT = DATA.exams.filter(e => e.tur === tur && !e.ozet);
+  const s1 = allT.filter(e => e.sezon === "2024-25");
+  const s2 = allT.filter(e => e.sezon === "2026-27");
+  const specs = tur === "TYT"
+    ? [
+        { k: "tr", l: "Türkçe", m: 40 },
+        { k: "mat", l: "Matematik", m: 40 },
+        { k: "geo", l: "↳ Geometri", m: 10 },
+        { k: "fen", l: "Fen Bilimleri", m: 20 },
+        { k: "sos", l: "Sosyal", m: 20 }
+      ]
+    : [
+        { k: "mat", l: "AYT Matematik", m: 40 },
+        { k: "geo", l: "↳ AYT Geometri", m: 14 },
+        { k: "fiz", l: "AYT Fizik", m: 14 },
+        { k: "kim", l: "AYT Kimya", m: 13 },
+        { k: "biy", l: "AYT Biyoloji", m: 13 }
+      ];
+
+  document.getElementById("season-bars").innerHTML = specs.map(sp => {
+    const a1 = avg(s1.map(e => e[sp.k]));
+    const a2 = avg(s2.map(e => e[sp.k]));
+    const diff = (a1 !== null && a2 !== null) ? a2 - a1 : null;
+    const p1 = a1 !== null ? Math.max(0, Math.min(100, (a1 / sp.m) * 100)) : 0;
+    const p2 = a2 !== null ? Math.max(0, Math.min(100, (a2 / sp.m) * 100)) : 0;
+    const dColor = diff >= 0 ? "var(--sage)" : "var(--terra)";
+    return `
+      <div class="sbar-item">
+        <div class="sbar-head">
+          <span><b>${sp.l}</b> <span style="color:var(--muted)">(${sp.m})</span></span>
+          <span class="num">
+            <span style="color:var(--muted)">${fmtNum(a1)}</span> → <b>${fmtNum(a2)}</b>
+            <span style="color:${dColor};font-weight:700;margin-left:5px">(${diff !== null ? (diff >= 0 ? "+" : "") + fmtNum(diff) : "—"})</span>
+          </span>
+        </div>
+        <div class="sbar-tracks">
+          <div class="sbar-bg"><div class="sbar-fill-old" style="width:${p1}%"></div></div>
+          <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${p2}%"></div></div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderSubChart(tur) {
+  const data = getFiltered(tur).filter(d => !d.ozet);
+  const series = tur === "TYT"
+    ? [
+        { k: "tr", l: "TR", c: "var(--c1)" },
+        { k: "mat", l: "MAT", c: "var(--c3)" },
+        { k: "fen", l: "FEN", c: "var(--c4)" },
+        { k: "sos", l: "SOS", c: "var(--c2)" }
+      ]
+    : [
+        { k: "mat", l: "MAT", c: "var(--c1)" },
+        { k: "fiz", l: "FİZ", c: "var(--c3)" },
+        { k: "kim", l: "KİM", c: "var(--c4)" },
+        { k: "biy", l: "BİY", c: "var(--c2)" }
+      ];
+
+  document.getElementById("sub-legend").innerHTML = series.map(s =>
+    `<span class="leg-item"><span class="dot" style="background:${s.c}"></span>${s.l}</span>`
+  ).join("");
+
+  const box = document.getElementById("sub-svg");
+  if (!data.length) {
+    box.innerHTML = `<div style="padding:28px;text-align:center;color:var(--muted);font-size:12.5px">Ders kırılımlı deneme yok.</div>`;
+    return;
+  }
+
+  const W = Math.max(440, data.length * 40 + 60);
+  const H = 225;
+  const pad = { top: 16, right: 18, bottom: 38, left: 34 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+  const minVal = tur === "AYT" ? -4 : 0;
+  const maxVal = 40;
+  const xAt = i => data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
+  const yAt = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal)) * plotH;
+
+  let svg = "";
+  for (let v = 0; v <= 40; v += 10) {
+    const y = yAt(v);
+    svg += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3" />`;
+    svg += `<text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" fill="var(--muted)">${v}</text>`;
+  }
+
+  series.forEach(s => {
+    const pts = data.map((d, i) => `${xAt(i)},${yAt(d[s.k])}`).join(" ");
+    if (data.length >= 2) svg += `<polyline fill="none" stroke="${s.c}" stroke-width="2.1" points="${pts}" opacity="0.92" />`;
+    data.forEach((d, i) => {
+      svg += `<circle cx="${xAt(i)}" cy="${yAt(d[s.k])}" r="3.3" fill="${s.c}" />`;
+    });
+  });
+
+  data.forEach((d, i) => {
+    svg += `<text x="${xAt(i)}" y="${H - pad.bottom + 18}" text-anchor="middle" fill="var(--muted)">${d.tarih.slice(5)}</text>`;
+  });
+
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${W}px;height:auto;display:block">${svg}</svg>`;
+}
+
+function renderSubTable(tur) {
+  let data = [...getFiltered(tur)];
+  if (!state.asc) data.reverse();
+  document.getElementById("subtable-title").textContent = `${tur === "TYT" ? "TYT / MSÜ" : "AYT Sayısal"} Listesi (${data.length})`;
+  const head = document.getElementById("subtable-head");
+  const body = document.getElementById("subtable-body");
+
+  if (tur === "TYT") {
+    head.innerHTML = `<tr><th>Tarih</th><th>Sınav</th><th class="r">TR</th><th class="r">SOS</th><th class="r">MAT</th><th class="r">FEN</th><th class="r">Toplam</th></tr>`;
+    body.innerHTML = data.map(d => `
+      <tr>
+        <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
+        <td>
+          <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
+          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + d.rank : "")}</div>
+        </td>
+        <td class="r num">${fmtNum(d.tr)}</td>
+        <td class="r num">${fmtNum(d.sos)}</td>
+        <td class="r num" style="font-weight:600">${fmtNum(d.mat)}</td>
+        <td class="r num">${fmtNum(d.fen)}</td>
+        <td class="r num" style="font-weight:700;color:${d.osym ? 'var(--terra)' : 'var(--fg)'}">${fmtNum(d.toplam)}</td>
+      </tr>
+    `).join("");
+  } else {
+    head.innerHTML = `<tr><th>Tarih</th><th>Sınav</th><th class="r">MAT</th><th class="r">FİZ</th><th class="r">KİM</th><th class="r">BİY</th><th class="r">Toplam</th></tr>`;
+    body.innerHTML = data.map(d => `
+      <tr>
+        <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
+        <td>
+          <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
+          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + d.rank : "")}</div>
+        </td>
+        <td class="r num" style="font-weight:600">${fmtNum(d.mat)}</td>
+        <td class="r num">${fmtNum(d.fiz)}</td>
+        <td class="r num">${fmtNum(d.kim)}</td>
+        <td class="r num">${fmtNum(d.biy)}</td>
+        <td class="r num" style="font-weight:700;color:${d.osym ? 'var(--terra)' : 'var(--fg)'}">${fmtNum(d.toplam)}</td>
+      </tr>
+    `).join("");
+  }
+}
+
+function renderOsymAndArchive() {
+  const box = document.getElementById("view-osym");
+  const q = state.search.toLowerCase().trim();
+  let rows = DATA.exams.filter(e => !q || (e.yayin + " " + e.ad + " " + e.tur + " " + e.tarih + " " + e.sezon).toLowerCase().includes(q));
+  rows = [...rows].reverse();
+
+  box.innerHTML = `
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title serif">Resmî ÖSYM Sınav Karneleri (2024–2026)</h2>
+          <p class="section-sub">Diploma: ${DATA.profile.diploma} · OBP: ${DATA.profile.obp} (kırılmamış tam OBP)</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        ${DATA.osym_official.map(o => `
+          <div class="osym-card ${o.highlight ? 'highlight' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <span class="tag ${o.highlight ? 'gold' : 'terra'}">${o.category}</span>
+              <span style="font-size:11.5px;color:var(--muted)" class="num">${o.date}</span>
+            </div>
+            <div style="font-size:15.5px;font-weight:700">${o.title}</div>
+            <div style="font-size:13px;font-weight:700;color:var(--gold-strong)" class="num">${o.headline}</div>
+            <div style="font-size:12px;color:var(--fg-soft)" class="num">${o.details}</div>
+            <div style="font-size:11.5px;color:var(--muted)" class="num">${o.rank}</div>
+          </div>
+        `).join("")}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title serif">Tüm Sınav Arşivi (${rows.length})</h2>
+          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye ara</p>
+        </div>
+        <input class="search-box" type="search" placeholder="Örn: Özdebir, ÖSYM, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderOsymAndArchive()" />
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Tarih</th><th>Tür</th><th>Sınav</th><th class="r">Toplam</th></tr></thead>
+          <tbody>
+            ${rows.map(d => `
+              <tr>
+                <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
+                <td class="nowrap"><span class="tag ${d.osym ? 'terra' : (d.sezon==='2026-27' ? 'gold' : '')}">${d.tur}</span></td>
+                <td>
+                  <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
+                  <div style="font-size:11px;color:var(--muted)">${d.ozet ? "Özet tablo (ders detayı yok)" : (d.tur === "TYT" ? `TR ${fmtNum(d.tr)} · SOS ${fmtNum(d.sos)} · MAT ${fmtNum(d.mat)} · FEN ${fmtNum(d.fen)}` : `MAT ${fmtNum(d.mat)} · FİZ ${fmtNum(d.fiz)} · KİM ${fmtNum(d.kim)} · BİY ${fmtNum(d.biy)}`)}</div>
+                </td>
+                <td class="r num" style="font-weight:700">${fmtNum(d.toplam)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `;
+}
+
+function render() {
+  if (!DATA) return;
+  if (state.view === "HUB") renderHub();
+  else if (state.view === "TYT" || state.view === "AYT") {
+    renderKPIStrip(state.view);
+    renderTimeline(state.view);
+    renderSeasonBars(state.view);
+    renderSubChart(state.view);
+    renderSubTable(state.view);
+  } else if (state.view === "OSYM") {
+    renderOsymAndArchive();
+  }
+}
+
+bootstrap();
+</script>
+</body>
+</html>

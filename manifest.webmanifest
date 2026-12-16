@@ -1,0 +1,25 @@
+{
+  "name": "YKS Gelişim Panosu",
+  "short_name": "YKS Pano",
+  "description": "Kişisel YKS deneme takibi, gelişim grafikleri ve sınav arşivi.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F5EFE6",
+  "theme_color": "#261D17",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
