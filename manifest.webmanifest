@@ -1,6 +1,6 @@
 {
-  "name": "YKS Gelişim Panosu",
-  "short_name": "YKS Pano",
+  "name": "YKS Üssü",
+  "short_name": "YKS Üssü",
   "description": "Kişisel YKS deneme takibi, gelişim grafikleri ve sınav arşivi.",
   "start_url": "./",
   "scope": "./",

@@ -6,8 +6,8 @@
   <meta name="theme-color" id="meta-theme-color" content="#4285F4" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="YKS Pano" />
-  <title>YKS Gelişim Panosu</title>
+  <meta name="apple-mobile-web-app-title" content="YKS Üssü" />
+  <title>YKS Üssü</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
@@ -618,7 +618,7 @@
       align-items: center;
       flex-wrap: nowrap;
       gap: 3px;
-      box-shadow: 0 14px 36px -8px rgba(10, 10, 10, 0.45);
+      box-shadow: 0 14px 36px -8px rgba(10, 10, 10, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
     @media (min-width: 768px) { .mobile-nav { display: none; } }
 
@@ -1409,7 +1409,7 @@
   <div id="lock-screen" class="lock-wrap hidden">
     <div class="lock-card">
       <div class="lock-badge" style="padding:0;overflow:hidden;background:#FFFFFF"><img src="./icon-192.png" alt="YKS Pano" style="width:100%;height:100%;object-fit:cover;display:block" /></div>
-      <h1 class="lock-title serif">YKS Gelişim Panosu</h1>
+      <h1 class="lock-title serif">YKS Üssü</h1>
       <p class="lock-sub">Kişisel sınav verileri AES-256 ile şifrelidir. Devam etmek için erişim anahtarını gir.</p>
       <form id="unlock-form" onsubmit="handleUnlock(event)">
         <input id="pass-input" class="lock-input" type="password" placeholder="Erişim parolası..." autocomplete="current-password" required />
@@ -1438,10 +1438,10 @@
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark" style="padding:0;overflow:hidden;background:#FFFFFF">
-          <img src="./icon-192.png" alt="YKS Pano" style="width:100%;height:100%;object-fit:cover;display:block" />
+          <img src="./icon-192.png" alt="YKS Üssü" style="width:100%;height:100%;object-fit:cover;display:block" />
         </div>
         <div style="min-width:0">
-          <h1 id="app-title" class="brand-title serif">YKS Gelişim Üssü</h1>
+          <h1 id="app-title" class="brand-title serif">YKS Üssü</h1>
           <p id="app-subtitle" class="brand-sub">—</p>
         </div>
       </div>
@@ -1587,7 +1587,7 @@
     <!-- View: OSYM & Archive -->
     <main id="view-osym" class="stack hidden"></main>
 
-    <div class="footer-note">✦ YKS Gelişim Panosu · <span id="footer-updated">—</span></div>
+    <div class="footer-note">✦ YKS Üssü · <span id="footer-updated">—</span></div>
   </div>
 
   <!-- Clean A4 Print / PDF Report Container -->
@@ -1881,7 +1881,7 @@ function applyRoleUI() {
   const prevBtn = document.getElementById("preview-toggle-btn");
   if (prevBtn) prevBtn.textContent = sharePreview ? "✕ Önizlemeden Çık" : "👁 Paylaşım Önizle";
   if (DATA) {
-    document.getElementById("app-title").textContent = owner ? DATA.profile.title : "YKS Gelişim Panosu";
+    document.getElementById("app-title").textContent = (DATA.profile && DATA.profile.title) || "YKS Üssü";
     document.getElementById("app-subtitle").textContent = owner && DATA.profile.obp
       ? `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`
       : `${DATA.profile.owner} · Hedef: Tıp (Sayısal)`;
@@ -3477,7 +3477,7 @@ function printReport() {
       </table>
     </div>
 
-    <div class="pr-foot">YKS Gelişim Panosu · Yalnızca YKS/MSÜ sınav verilerini içerir (özel klasörler ve bağımsız sınavlar dahil değildir).</div>
+    <div class="pr-foot">YKS Üssü · Yalnızca YKS/MSÜ sınav verilerini içerir (özel klasörler ve bağımsız sınavlar dahil değildir).</div>
   `;
 
   window.print();
