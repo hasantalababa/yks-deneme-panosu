@@ -1,9 +1,10 @@
-const CACHE_NAME = "yks-pano-v8";
+const CACHE_NAME = "yks-pano-v10";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./data.enc.json",
+  "./data.share.enc.json",
   "./icon-192.png",
   "./icon-512.png",
   "./apple-touch-icon.png"

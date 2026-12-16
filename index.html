@@ -1168,6 +1168,10 @@
   <!-- Main App -->
   <div id="app" class="shell hidden">
     <div id="offline-bar" class="offline-bar hidden">📡 Çevrimdışı mod — cihazdaki son kayıtlar gösteriliyor</div>
+    <div id="share-mode-bar" class="offline-bar hidden" style="justify-content:space-between;background:var(--surface)">
+      <span>👁 Paylaşım Modu · Yalnızca YKS/MSÜ sonuçları görünür</span>
+      <button type="button" class="mini-action" onclick="switchToOwnerLogin()">🔑 Yönetici</button>
+    </div>
     <div id="error-bar" class="offline-bar hidden" style="background:var(--terra-soft);color:var(--terra)">
       <span>Beklenmeyen bir hata oluştu.</span>
       <button type="button" class="mini-action" onclick="resetAppCache()">Önbelleği Sıfırla</button>
@@ -1183,7 +1187,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button class="icon-btn" id="add-btn" onclick="openQuickAdd()" title="Hızlı Deneme Ekle" aria-label="Hızlı Deneme Ekle" style="background:var(--gold);color:var(--gold-fg);border-color:transparent;font-weight:700;font-size:19px">+</button>
+        <button class="icon-btn owner-only" id="add-btn" onclick="openQuickAdd()" title="Hızlı Deneme Ekle" aria-label="Hızlı Deneme Ekle" style="background:var(--gold);color:var(--gold-fg);border-color:transparent;font-weight:700;font-size:19px">+</button>
         <button class="icon-btn" id="palette-btn" onclick="toggleThemeDrawer()" title="Temalar ve Araçlar" aria-label="Temalar ve Araçlar">🎨</button>
         <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Açık / Koyu" aria-label="Açık / Koyu">◐</button>
         <button class="icon-btn hidden" id="lock-btn" onclick="lockApp()" title="Panoyu kilitle" aria-label="Panoyu kilitle">🔒</button>
@@ -1216,8 +1220,9 @@
       <div class="drawer-tools">
         <span id="build-badge">Durum: Çevrimiçi</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV (Excel)</button>
-          <button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON Yedek</button>
+          <button type="button" class="mini-action owner-only" onclick="copyShareLink(this)">🔗 Paylaşım Linki</button>
+          <button type="button" class="mini-action owner-only" onclick="exportCSV()">⬇ CSV</button>
+          <button type="button" class="mini-action owner-only" onclick="exportJSON()">⬇ JSON</button>
           <button type="button" class="mini-action" onclick="checkForUpdatesNow()">Güncelle</button>
           <button type="button" class="mini-action" onclick="resetAppCache()">Önbelleği Sıfırla</button>
         </div>
@@ -1561,18 +1566,32 @@ async function decryptBundle(bundle, passphrase) {
   return JSON.parse(new TextDecoder().decode(plainBuf));
 }
 
-async function tryUnlockWithKey(passphrase, persist) {
-  const res = await fetch("./data.enc.json", { cache: "no-store" });
+const SHARE_STORAGE_KEY = "yks_pano_share_key_v1";
+function isOwner() { return !!(DATA && DATA.role !== "share"); }
+
+async function tryUnlockFile(filePath, passphrase, storageKey, persist) {
+  const res = await fetch(filePath, { cache: "no-store" });
   if (!res.ok) throw new Error("Veri dosyası okunamadı.");
   const bundle = await res.json();
   const decoded = await decryptBundle(bundle, passphrase);
-  if (persist) localStorage.setItem(STORAGE_KEY, passphrase);
+  if (persist && storageKey) localStorage.setItem(storageKey, passphrase);
   DATA = decoded;
+  baseExams = null;
   document.getElementById("lock-screen").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   document.getElementById("mobile-nav").classList.remove("hidden");
   document.getElementById("lock-btn").classList.remove("hidden");
   bootDashboard();
+}
+
+async function tryUnlockAny(passphrase, persist) {
+  try {
+    await tryUnlockFile("./data.enc.json", passphrase, STORAGE_KEY, persist);
+    return "owner";
+  } catch (_) {
+    await tryUnlockFile("./data.share.enc.json", passphrase, SHARE_STORAGE_KEY, persist);
+    return "share";
+  }
 }
 
 async function handleUnlock(ev) {
@@ -1581,7 +1600,7 @@ async function handleUnlock(ev) {
   const err = document.getElementById("lock-err");
   err.textContent = "Açılıyor...";
   try {
-    await tryUnlockWithKey(inp.value.trim(), true);
+    await tryUnlockAny(inp.value.trim(), true);
     err.textContent = "";
     inp.value = "";
   } catch (e) {
@@ -1589,14 +1608,38 @@ async function handleUnlock(ev) {
   }
 }
 
+function switchToOwnerLogin() {
+  DATA = null;
+  baseExams = null;
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("mobile-nav").classList.add("hidden");
+  document.getElementById("lock-screen").classList.remove("hidden");
+  document.getElementById("lock-err").textContent = "Yönetici parolasını girerek tam erişimi açabilirsin.";
+}
+
 function lockApp() {
   localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(SHARE_STORAGE_KEY);
   DATA = null;
   baseExams = null;
   document.getElementById("app").classList.add("hidden");
   document.getElementById("mobile-nav").classList.add("hidden");
   document.getElementById("lock-screen").classList.remove("hidden");
   document.getElementById("lock-err").textContent = "";
+}
+
+async function copyShareLink(btnEl) {
+  if (!DATA || !DATA.share_url) return;
+  const orig = btnEl ? btnEl.textContent : "";
+  try {
+    await navigator.clipboard.writeText(DATA.share_url);
+    if (btnEl) {
+      btnEl.textContent = "✓ Link Kopyalandı!";
+      setTimeout(() => { btnEl.textContent = orig; }, 2400);
+    }
+  } catch (_) {
+    prompt("Hoca / arkadaş paylaşım linki (Drive & KPSS gizli):", DATA.share_url);
+  }
 }
 
 async function bootstrap() {
@@ -1636,34 +1679,49 @@ async function bootstrap() {
     bootDashboard();
     return;
   }
-  // Check #k=... magic hash unlock
-  let hashKey = "";
-  if (location.hash && location.hash.includes("k=")) {
+  // Check #k=... (Owner) or #s=... (Share) magic hash unlock
+  let ownerHash = "", shareHash = "";
+  if (location.hash) {
     const params = new URLSearchParams(location.hash.slice(1));
-    hashKey = (params.get("k") || "").trim();
-    if (hashKey) {
+    ownerHash = (params.get("k") || "").trim();
+    shareHash = (params.get("s") || "").trim();
+    if (ownerHash || shareHash) {
       history.replaceState(null, "", location.pathname + location.search);
     }
   }
-  const savedKey = hashKey || localStorage.getItem(STORAGE_KEY) || "";
-  if (savedKey) {
-    try {
-      await tryUnlockWithKey(savedKey, true);
-      return;
-    } catch (_) {
-      localStorage.removeItem(STORAGE_KEY);
-    }
+  if (ownerHash) {
+    try { await tryUnlockFile("./data.enc.json", ownerHash, STORAGE_KEY, true); return; } catch (_) {}
+  }
+  if (shareHash) {
+    try { await tryUnlockFile("./data.share.enc.json", shareHash, SHARE_STORAGE_KEY, true); return; } catch (_) {}
+  }
+  const savedOwner = localStorage.getItem(STORAGE_KEY) || "";
+  if (savedOwner) {
+    try { await tryUnlockFile("./data.enc.json", savedOwner, STORAGE_KEY, true); return; }
+    catch (_) { localStorage.removeItem(STORAGE_KEY); }
+  }
+  const savedShare = localStorage.getItem(SHARE_STORAGE_KEY) || "";
+  if (savedShare) {
+    try { await tryUnlockFile("./data.share.enc.json", savedShare, SHARE_STORAGE_KEY, true); return; }
+    catch (_) { localStorage.removeItem(SHARE_STORAGE_KEY); }
   }
   document.getElementById("lock-screen").classList.remove("hidden");
 }
 
 function bootDashboard() {
-  mergeDraftsIntoData();
+  if (isOwner()) mergeDraftsIntoData();
   syncNetworkBadge();
+  const owner = isOwner();
+  document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !owner));
+  const shareBar = document.getElementById("share-mode-bar");
+  if (shareBar) shareBar.classList.toggle("hidden", owner);
+
   const tytCount = DATA.exams.filter(e => e.tur === "TYT").length;
   const aytCount = DATA.exams.filter(e => e.tur === "AYT").length;
   document.getElementById("app-title").textContent = DATA.profile.title;
-  document.getElementById("app-subtitle").textContent = `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`;
+  document.getElementById("app-subtitle").textContent = owner && DATA.profile.obp
+    ? `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`
+    : `${DATA.profile.owner} · ${DATA.profile.goal}`;
   document.getElementById("dtab-tyt").textContent = `TYT / MSÜ (${tytCount})`;
   document.getElementById("dtab-ayt").textContent = `AYT Sayısal (${aytCount})`;
   document.getElementById("footer-updated").textContent = `Güncelleme: ${DATA.updated_at} · ${DATA.exams.length} kayıt`;
@@ -1770,11 +1828,19 @@ function renderHub() {
         <div class="kpi-mini-val num">${DATA.exams.length}</div>
         <div class="kpi-mini-sub">${tytAll.length} TYT/MSÜ · ${aytAll.length} AYT</div>
       </div>
-      <div class="kpi-mini">
-        <div class="kpi-mini-label">Diploma & OBP</div>
-        <div class="kpi-mini-val num">${DATA.profile.obp}</div>
-        <div class="kpi-mini-sub">Diploma ${DATA.profile.diploma} (+56,9 puan)</div>
-      </div>
+      ${isOwner() && DATA.profile.obp ? `
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Diploma & OBP</div>
+          <div class="kpi-mini-val num">${DATA.profile.obp}</div>
+          <div class="kpi-mini-sub">Diploma ${DATA.profile.diploma} (+56,9 puan)</div>
+        </div>
+      ` : `
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">TYT Sezon Sıçraması</div>
+          <div class="kpi-mini-val num" style="color:var(--sage)">+${fmtNum(tytAvg26 - tytAvg24)}</div>
+          <div class="kpi-mini-sub">12. snf ${fmtNum(tytAvg24)} → ${fmtNum(tytAvg26)}</div>
+        </div>
+      `}
       <div class="kpi-mini">
         <div class="kpi-mini-label">TYT Tüm Zamanlar</div>
         <div class="kpi-mini-val num" style="color:var(--gold-strong)">${fmtNum(tytBest.toplam)}</div>
@@ -1783,7 +1849,7 @@ function renderHub() {
       <div class="kpi-mini">
         <div class="kpi-mini-label">2026 YKS Y-SAY</div>
         <div class="kpi-mini-val num" style="color:var(--sage)">73.117</div>
-        <div class="kpi-mini-sub">TYT 88,75 · AYT 53,00 (440,23)</div>
+        <div class="kpi-mini-sub">TYT 88,75 · AYT 53,00</div>
       </div>
     </section>
 
@@ -1791,7 +1857,7 @@ function renderHub() {
       <div class="section-head">
         <div>
           <h2 class="section-title serif">Hızlı Erişim Üssü</h2>
-          <p class="section-sub">YKS gelişim grafiklerin, resmî karnelerin ve Drive klasörlerin tek noktada</p>
+          <p class="section-sub">${isOwner() ? "YKS grafiklerin, resmî karnelerin ve şifre korumalı özel Drive klasörlerin" : "TYT/AYT gelişim grafikleri ve resmî YKS/MSÜ sınav arşivi"}</p>
         </div>
       </div>
       <div class="hub-pills">
@@ -1821,25 +1887,38 @@ function renderHub() {
           <div class="hub-pill-left">
             <div class="hub-icon">🏛️</div>
             <div style="min-width:0">
-              <div class="hub-title">Resmî ÖSYM, KPSS & DHBT</div>
-              <div class="hub-desc">YKS/MSÜ karneleri + ayrı KPSS & DHBT grafiği</div>
+              <div class="hub-title">${isOwner() ? "Resmî ÖSYM, KPSS & DHBT" : "Resmî YKS & MSÜ Karneleri"}</div>
+              <div class="hub-desc">${isOwner() ? "YKS/MSÜ karneleri + ayrı KPSS & DHBT grafiği" : "2025–2026 resmî YKS & MSÜ sonuçları + tam arşiv"}</div>
             </div>
           </div>
           <span class="hub-arrow">↗</span>
         </button>
 
-        ${DATA.links.map(l => `
+        ${isOwner() && DATA.share_url ? `
+          <button class="hub-pill" onclick="copyShareLink(this.querySelector('.hub-title'))">
+            <div class="hub-pill-left">
+              <div class="hub-icon">🔗</div>
+              <div style="min-width:0">
+                <div class="hub-title">Hoca / Arkadaşla Paylaş</div>
+                <div class="hub-desc">Drive, KPSS/DHBT ve OBP gizli güvenli paylaşım linki kopyala</div>
+              </div>
+            </div>
+            <span class="hub-arrow">⧉</span>
+          </button>
+        ` : ""}
+
+        ${isOwner() ? DATA.links.map(l => `
           <a class="hub-pill" href="${l.url}" target="_blank" rel="noopener noreferrer">
             <div class="hub-pill-left">
               <div class="hub-icon">${l.icon}</div>
               <div style="min-width:0">
-                <div class="hub-title">${l.title}</div>
+                <div class="hub-title">${l.title} <span style="font-size:11px;opacity:0.7">🔐</span></div>
                 <div class="hub-desc">${l.desc}</div>
               </div>
             </div>
             <span class="hub-arrow">↗</span>
           </a>
-        `).join("")}
+        `).join("") : ""}
       </div>
     </section>
   `;
@@ -2220,13 +2299,14 @@ function renderOsymAndArchive() {
 
   const yksOsym = DATA.osym_official.filter(o => o.group === "YKS");
   const kpssDhbt = DATA.osym_official.filter(o => o.group === "KPSS_DHBT");
+  const owner = isOwner();
 
   box.innerHTML = `
     <section class="card">
       <div class="section-head">
         <div>
           <h2 class="section-title serif">Resmî YKS & MSÜ Karneleri (2025–2026)</h2>
-          <p class="section-sub">Diploma: ${DATA.profile.diploma} · OBP: ${DATA.profile.obp} (kırılmamış tam OBP)</p>
+          <p class="section-sub">${owner && DATA.profile.obp ? `Diploma: ${DATA.profile.diploma} · OBP: ${DATA.profile.obp} (kırılmamış tam OBP)` : "2025 ve 2026 resmî ÖSYM sınav sonuçları"}</p>
         </div>
       </div>
       <div class="grid-2">
@@ -2245,13 +2325,14 @@ function renderOsymAndArchive() {
       </div>
     </section>
 
+    ${owner && kpssDhbt.length ? `
     <section class="card">
       <div class="section-head">
         <div>
-          <h2 class="section-title serif">KPSS & DHBT — Bağımsız Hafıza Grafiği (3 Sınav)</h2>
-          <p class="section-sub">YKS deneme grafiklerinden ayrı tutulan resmî KPSS Ortaöğretim ve DHBT puanları</p>
+          <h2 class="section-title serif">KPSS & DHBT — Bağımsız Hafıza Grafiği (3 Sınav) 🔐</h2>
+          <p class="section-sub">Yalnızca yönetici girişinde görünür · Paylaşım modunda gizlidir</p>
         </div>
-        <span class="tag gold">YKS'den Bağımsız</span>
+        <span class="tag gold">Özel</span>
       </div>
       <div class="chart-scroll" style="margin-bottom:14px">
         ${renderKpssDhbtChart(DATA.kpss_dhbt_chart)}
@@ -2271,16 +2352,16 @@ function renderOsymAndArchive() {
         `).join("")}
       </div>
     </section>
+    ` : ""}
 
     <section class="card">
       <div class="section-head">
         <div>
           <h2 class="section-title serif">Tüm YKS / MSÜ Sınav Arşivi (${rows.length})</h2>
-          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye ara · Tek tıkla yedek al</p>
+          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye ara${owner ? " · Tek tıkla yedek al" : ""}</p>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          <button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV</button>
-          <button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON</button>
+          ${owner ? `<button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV</button><button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON</button>` : ""}
           <input class="search-box" type="search" placeholder="Örn: Özdebir, ÖSYM, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderOsymAndArchive()" />
         </div>
       </div>
