@@ -708,13 +708,10 @@ function getTytCountdownData() {
   const elapsed = Math.max(0, Math.min(totalSpan, now.getTime() - TYT_SEASON_START.getTime()));
   const pct = Math.max(0, Math.min(100, Math.round((elapsed / totalSpan) * 100)));
   if (diffMs <= 0) {
-    return { done: true, days: 0, hours: 0, mins: 0, pct: 100 };
+    return { done: true, days: 0, pct: 100 };
   }
-  const totalMins = Math.floor(diffMs / 60000);
-  const days = Math.floor(totalMins / (60 * 24));
-  const hours = Math.floor((totalMins % (60 * 24)) / 60);
-  const mins = totalMins % 60;
-  return { done: false, days, hours, mins, pct };
+  const days = Math.ceil(diffMs / 86400000);
+  return { done: false, days, pct };
 }
 
 function renderTytCountdownHtml() {
@@ -725,14 +722,13 @@ function renderTytCountdownHtml() {
         <div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
             <span class="tag gold">⏳ 2027 YKS · TYT Sayacı</span>
-            <span style="font-size:11.5px;color:var(--muted)" class="num">19 Haziran 2027 Cumartesi · 10:15</span>
+            <span style="font-size:11.5px;color:var(--muted)" class="num">19 Haziran 2027 Cumartesi</span>
           </div>
           <div class="countdown-days-wrap">
             <span class="countdown-days num" id="cd-days">${cd.done ? "Bugün!" : cd.days}</span>
             ${cd.done ? "" : `<span class="countdown-unit">gün kaldı</span>`}
           </div>
         </div>
-        ${cd.done ? "" : `<div class="countdown-subtime num" id="cd-subtime">${cd.hours} saat · ${cd.mins} dk</div>`}
       </div>
       <div class="prog-track" style="height:6px"><div class="prog-fill" style="width:${cd.pct}%"></div></div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)" class="num">
@@ -788,17 +784,6 @@ function setSpiritCat(cat) {
   const el = document.getElementById("spirit-card-host");
   if (el) el.outerHTML = renderSpiritCardHtml();
 }
-
-setInterval(() => {
-  const daysEl = document.getElementById("cd-days");
-  const subEl = document.getElementById("cd-subtime");
-  if (!daysEl) return;
-  const cd = getTytCountdownData();
-  if (!cd.done) {
-    daysEl.textContent = String(cd.days);
-    if (subEl) subEl.textContent = `${cd.hours} saat · ${cd.mins} dk`;
-  }
-}, 60000);
 
 function renderHub() {
   const box = document.getElementById("view-hub");
