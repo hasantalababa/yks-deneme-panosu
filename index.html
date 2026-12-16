@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.min.css" />
 </head>
 <body>
 
@@ -193,6 +193,12 @@
           </table>
         </div>
       </section>
+
+      <!-- Owner-Only Feature #2: Branch Exam Tracker (Strictly Separate from General Timelines) -->
+      <section id="branch-section" class="card owner-only"></section>
+
+      <!-- Owner-Only Feature #5: Error Tag Mini Analytics -->
+      <section id="error-analytics-section" class="card owner-only"></section>
     </main>
 
     <!-- View: Flashcards (Owner-Only Wrong-Question Spaced Review) -->
@@ -235,20 +241,27 @@
     </button>
   </nav>
 
-  <!-- Quick Mobile Exam Entry Modal -->
+  <!-- Quick Mobile Exam Entry Modal (Supports Net, D/Y Auto-Calc, Branch Exams, Error Tags) -->
   <div id="quick-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeQuickAdd()">
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div>
           <h2 id="quick-title" class="section-title serif">Hızlı Deneme Girişi</h2>
-          <p class="section-sub">Cihazda anlık grafikte gör + tek tıkla sohbete kopyala</p>
+          <p class="section-sub">Cihazda anlık gör · Net veya D/Y hesapla · Sohbete kopyala</p>
         </div>
         <button type="button" class="icon-btn" onclick="closeQuickAdd()" aria-label="Kapat">✕</button>
       </div>
 
-      <div class="seg-group" style="width:fit-content">
-        <button type="button" class="seg-btn" id="q-tur-tyt" data-active="true" onclick="setQuickTur('TYT')">TYT (120)</button>
-        <button type="button" class="seg-btn" id="q-tur-ayt" data-active="false" onclick="setQuickTur('AYT')">AYT Sayısal (80)</button>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+        <div class="seg-group" style="width:fit-content">
+          <button type="button" class="seg-btn" id="q-tur-tyt" data-active="true" onclick="setQuickTur('TYT')">TYT (120)</button>
+          <button type="button" class="seg-btn" id="q-tur-ayt" data-active="false" onclick="setQuickTur('AYT')">AYT (80)</button>
+          <button type="button" class="seg-btn" id="q-tur-brans" data-active="false" onclick="setQuickTur('BRANS')">📚 Branş</button>
+        </div>
+        <div class="seg-group" style="width:fit-content">
+          <button type="button" class="seg-btn" id="q-mode-net" data-active="true" onclick="setQuickInputMode('NET')">Net Gir</button>
+          <button type="button" class="seg-btn" id="q-mode-dy" data-active="false" onclick="setQuickInputMode('DY')">D / Y Hesapla</button>
+        </div>
       </div>
 
       <div class="field-grid">
@@ -262,22 +275,46 @@
         </div>
       </div>
 
+      <!-- Branch-Only Subject + Question Count + Duration Row -->
+      <div id="q-branch-box" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+        <div class="f-group">
+          <label class="f-label" for="q-brans-ders">Branş Dersi</label>
+          <select id="q-brans-ders" class="f-input" onchange="onBranchSubjectChange()"></select>
+        </div>
+        <div class="field-grid">
+          <div class="f-group">
+            <label class="f-label" for="q-brans-soru">Soru Sayısı</label>
+            <input id="q-brans-soru" class="f-input num" type="number" min="1" max="120" value="40" oninput="recalcQuickTotal()" />
+          </div>
+          <div class="f-group">
+            <label class="f-label" for="q-brans-sure">Süre dk (opsiyonel)</label>
+            <input id="q-brans-sure" class="f-input num" type="number" min="1" max="240" placeholder="Örn: 35" />
+          </div>
+        </div>
+      </div>
+
       <div class="f-group">
         <label class="f-label" for="q-ad">Deneme Adı</label>
-        <input id="q-ad" class="f-input" type="text" placeholder="Örn: TG-3 Deneme" />
+        <input id="q-ad" class="f-input" type="text" placeholder="Örn: TG-3 Deneme veya Deneme-4" />
       </div>
 
       <div id="q-subjects" class="field-grid"></div>
 
       <div class="field-grid">
-        <div class="f-group">
+        <div class="f-group" id="q-geo-wrap">
           <label class="f-label" for="q-geo">Geometri (opsiyonel)</label>
           <input id="q-geo" class="f-input num" type="number" step="0.25" placeholder="Örn: 8.5" />
         </div>
-        <div class="f-group">
+        <div class="f-group" id="q-toplam-wrap">
           <label class="f-label" for="q-toplam">Toplam Net (otomatik / elle)</label>
           <input id="q-toplam" class="f-input num" type="number" step="0.25" placeholder="Örn: 92.5" style="font-weight:700" />
         </div>
+      </div>
+
+      <!-- Error Reason Tag Picker (Feature #5) -->
+      <div class="f-group">
+        <label class="f-label">Hata / Kayıp Nedeni (opsiyonel · birden fazla seçilebilir)</label>
+        <div id="q-error-tags" class="chip-row"></div>
       </div>
 
       <div class="f-group">
@@ -286,7 +323,7 @@
       </div>
 
       <div class="modal-actions">
-        <button type="button" class="btn-primary" onclick="saveQuickDraft()">Grafikte Gör (Taslak)</button>
+        <button type="button" class="btn-primary" id="q-save-btn" onclick="saveQuickDraft()">Grafikte Gör (Taslak)</button>
         <button type="button" class="btn-secondary" onclick="copyQuickForChat()">📋 Sohbete Kopyala</button>
       </div>
       <div id="quick-status" class="quick-status"></div>
@@ -332,6 +369,6 @@
     <button type="button" class="toast-btn" onclick="applyWaitingUpdate()">Yenile</button>
   </div>
 
-  <script src="./app.js" defer></script>
+  <script src="./app.min.js" defer></script>
 </body>
 </html>

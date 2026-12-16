@@ -15,10 +15,16 @@ let sharePreview = false;
 let baseTargets = null;
 const FC_PROGRESS_KEY = "yks_flashcard_progress_v1";
 const TARGETS_KEY = "yks_pano_targets_v1";
+const BRANCH_KEY = "yks_pano_branch_v1";
+const ERROR_TAGS_KEY = "yks_pano_error_tags_v1";
+let lastTimelineSig = "";
+let lastSubSig = "";
+function resetChartMemo() { lastTimelineSig = ""; lastSubSig = ""; }
+function tapHaptic(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (_) {} }
 let state = {
   view: "HUB", season: "ALL", asc: true, selectedId: null, subSelectedId: null,
   search: "", tableSearch: "", tableFilter: "ALL", tableSortNet: false,
-  archiveFilter: "ALL", archiveSortNet: false,
+  archiveFilter: "ALL", archiveSortNet: false, branchFilter: "ALL",
   fcSubject: "ALL", fcOnlyPending: true, fcSearch: "", fcIndex: 0, fcRevealed: false, fcOrder: null
 };
 
@@ -391,6 +397,7 @@ function saveTargets() {
   DATA.targets.TYT = Math.round(tyt * 100) / 100;
   DATA.targets.AYT = Math.round(ayt * 100) / 100;
   localStorage.setItem(TARGETS_KEY, JSON.stringify({ TYT: DATA.targets.TYT, AYT: DATA.targets.AYT }));
+  resetChartMemo();
   render();
   if (st) st.textContent = `✓ Hedefler güncellendi (TYT ${fmtNum(DATA.targets.TYT)} · AYT ${fmtNum(DATA.targets.AYT)})`;
   setTimeout(closeTargetModal, 700);
@@ -407,6 +414,7 @@ function resetTargets() {
   const aytInp = document.getElementById("t-ayt");
   if (tytInp) tytInp.value = DATA.targets.TYT;
   if (aytInp) aytInp.value = DATA.targets.AYT;
+  resetChartMemo();
   render();
   const st = document.getElementById("target-status");
   if (st) st.textContent = `↺ Varsayılana dönüldü (TYT ${fmtNum(DATA.targets.TYT)} · AYT ${fmtNum(DATA.targets.AYT)})`;
@@ -488,6 +496,7 @@ function initDraggableMobileNav() {
       const d = Math.abs(relX - center);
       if (d < bestDist) { bestDist = d; nearest = b; }
     }
+    if (nearest !== hoveredBtn) tapHaptic(5);
     btns.forEach(b => b.classList.toggle("drag-hover", b === nearest));
     return nearest;
   };
@@ -544,6 +553,7 @@ function initDraggableMobileNav() {
 }
 
 function bootDashboard() {
+  resetChartMemo();
   if (isRealOwner()) {
     mergeDraftsIntoData();
     applySavedTargets();
@@ -566,17 +576,33 @@ function bootDashboard() {
 
 function setView(v) {
   if ((v === "CARDS" || v === "SIM") && !isOwner()) v = "HUB";
+  const changed = state.view !== v;
   state.view = v;
   state.selectedId = null;
   state.subSelectedId = null;
+  state.branchFilter = "ALL";
+  if (changed) tapHaptic(8);
   document.querySelectorAll("[data-view]").forEach(el => {
     el.dataset.active = (el.dataset.view === v);
   });
-  document.getElementById("view-hub").classList.toggle("hidden", v !== "HUB");
-  document.getElementById("view-charts").classList.toggle("hidden", !(v === "TYT" || v === "AYT"));
-  document.getElementById("view-cards").classList.toggle("hidden", v !== "CARDS");
-  document.getElementById("view-sim").classList.toggle("hidden", v !== "SIM");
-  document.getElementById("view-osym").classList.toggle("hidden", v !== "OSYM");
+  const map = {
+    HUB: document.getElementById("view-hub"),
+    TYT: document.getElementById("view-charts"),
+    AYT: document.getElementById("view-charts"),
+    CARDS: document.getElementById("view-cards"),
+    SIM: document.getElementById("view-sim"),
+    OSYM: document.getElementById("view-osym")
+  };
+  const activeEl = map[v];
+  [map.HUB, map.TYT, map.CARDS, map.SIM, map.OSYM].forEach(el => {
+    if (!el) return;
+    el.classList.toggle("hidden", el !== activeEl);
+    el.classList.remove("view-enter");
+  });
+  if (activeEl) {
+    void activeEl.offsetWidth;
+    activeEl.classList.add("view-enter");
+  }
   render();
   requestAnimationFrame(() => syncMobileNavIndicator(false));
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -979,6 +1005,13 @@ function renderInspect(d) {
     : (d.tur === "TYT"
         ? `TR <b>${fmtNum(d.tr)}</b> · SOS <b>${fmtNum(d.sos)}</b> · MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FEN <b>${fmtNum(d.fen)}</b>`
         : `MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FİZ <b>${fmtNum(d.fiz)}</b> · KİM <b>${fmtNum(d.kim)}</b> · BİY <b>${fmtNum(d.biy)}</b>`);
+  const activeTags = isOwner() ? getExamErrorTags(d.id) : [];
+  const tagRow = isOwner() ? `
+    <div class="inspect-tags">
+      <span style="font-size:11px;font-weight:700;color:var(--muted)">Hata etiketi:</span>
+      ${ERROR_TAGS.map(tg => `<button type="button" class="etag-chip" data-active="${activeTags.includes(tg.id)}" onclick="toggleExamErrorTag('${d.id}','${tg.id}')">${tg.icon} ${tg.label}</button>`).join("")}
+    </div>
+  ` : "";
   box.innerHTML = `
     <div style="min-width:0;flex:1">
       <div class="inspect-title">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
@@ -986,6 +1019,7 @@ function renderInspect(d) {
       <div style="margin-top:5px" class="num">${subText}</div>
     </div>
     <div class="inspect-net num">${fmtNum(d.toplam)} <span style="font-size:12px;font-weight:600;color:var(--muted)">net</span></div>
+    ${tagRow}
   `;
 }
 
@@ -994,6 +1028,7 @@ function renderTimeline(tur) {
   document.getElementById("timeline-title").textContent = `${tur === "TYT" ? "TYT / MSÜ (120 Soru)" : "AYT Sayısal (80 Soru)"} Zaman Çizgisi`;
   const wrap = document.getElementById("timeline-svg");
   if (!data.length) {
+    lastTimelineSig = "";
     wrap.innerHTML = `<div style="padding:32px;text-align:center;color:var(--muted);font-size:13px">Bu sezonda sınav yok.</div>`;
     renderInspect(null);
     return;
@@ -1003,6 +1038,13 @@ function renderTimeline(tur) {
   state.selectedId = selected.id;
   renderInspect(selected);
 
+  const tgt = DATA.targets[tur];
+  const sig = `${tur}|${state.season}|${tgt}|${data.map(d => d.id + ":" + d.toplam).join(",")}`;
+  if (sig === lastTimelineSig && wrap.querySelector("svg")) {
+    return;
+  }
+  lastTimelineSig = sig;
+
   const W = Math.max(660, data.length * 48 + 90);
   const H = 285;
   const pad = { top: 28, right: 32, bottom: 60, left: 42 };
@@ -1010,7 +1052,6 @@ function renderTimeline(tur) {
   const plotH = H - pad.top - pad.bottom;
 
   const nets = data.map(d => d.toplam);
-  const tgt = DATA.targets[tur];
   const minVal = Math.max(0, Math.floor((Math.min(...nets) - 8) / 5) * 5);
   const maxVal = Math.min(tur === "TYT" ? 120 : 80, Math.max(tgt + 5, Math.ceil((Math.max(...nets) + 6) / 5) * 5));
 
@@ -1189,6 +1230,7 @@ function renderSubChart(tur) {
 
   const box = document.getElementById("sub-svg");
   if (!data.length) {
+    lastSubSig = "";
     box.innerHTML = `<div style="padding:28px;text-align:center;color:var(--muted);font-size:12.5px">Ders kırılımlı deneme yok.</div>`;
     renderSubInspect(null, series);
     return;
@@ -1197,6 +1239,12 @@ function renderSubChart(tur) {
   let active = data.find(d => d.id === state.subSelectedId) || data[data.length - 1];
   state.subSelectedId = active.id;
   renderSubInspect(active, series);
+
+  const subSig = `${tur}|${state.season}|${data.map(d => d.id + ":" + d.toplam).join(",")}`;
+  if (subSig === lastSubSig && box.querySelector("svg")) {
+    return;
+  }
+  lastSubSig = subSig;
 
   const W = 420;
   const H = 220;
@@ -1530,9 +1578,30 @@ function renderOsymAndArchive() {
   renderArchiveRows();
 }
 
-// --- Stabilization #3: Mobile Quick Exam Entry (Local Drafts + Copy to Chat) ---
+// --- Features #1 (D/Y Auto-Net), #2 (Branch Exams), #5 (Error Tag Analytics) + Mobile Quick Entry ---
 const DRAFTS_KEY = "yks_pano_drafts_v1";
+const BRANCH_SUBJECTS = [
+  { key: "TYT_TR", group: "TYT", label: "TYT Türkçe", max: 40 },
+  { key: "TYT_PAR", group: "TYT", label: "TYT Paragraf", max: 20 },
+  { key: "TYT_MAT", group: "TYT", label: "TYT Matematik", max: 40 },
+  { key: "TYT_GEO", group: "TYT", label: "TYT Geometri", max: 10 },
+  { key: "TYT_FEN", group: "TYT", label: "TYT Fen Bilimleri", max: 20 },
+  { key: "TYT_SOS", group: "TYT", label: "TYT Sosyal", max: 20 },
+  { key: "AYT_MAT", group: "AYT", label: "AYT Matematik", max: 40 },
+  { key: "AYT_FIZ", group: "AYT", label: "AYT Fizik", max: 14 },
+  { key: "AYT_KIM", group: "AYT", label: "AYT Kimya", max: 13 },
+  { key: "AYT_BIY", group: "AYT", label: "AYT Biyoloji", max: 13 }
+];
+const ERROR_TAGS = [
+  { id: "sure", icon: "⏱️", label: "Süre Yetmedi", tip: "En çok kayıp süre yönetiminde: branş denemelerinde kronometre tut ve 1,5 dk kuralıyla turlama yap." },
+  { id: "dikkat", icon: "👀", label: "Dikkat Hatası", tip: "Dikkat hatası önde: soru kökündeki olumsuz ifadelerin altını çiz ve her bölüm sonunda 3 dk kontrol bırak." },
+  { id: "bilgi", icon: "📚", label: "Bilgi Eksiği", tip: "Bilgi eksiği baskın: yanlış çıkan alt kazanımları Tekrar kartlarına ekleyip 15 dk özet tekrarı yap." },
+  { id: "stres", icon: "😰", label: "Sınav Stresi", tip: "Sınav stresi etkili: denemeye en güvendiğin dersten başla, ilk 5 soruda ritim kazanıp temposunu sabitle." }
+];
+
 let quickTur = "TYT";
+let quickInputMode = "NET";
+let quickErrorTags = [];
 let baseExams = null;
 
 function loadDrafts() {
@@ -1546,53 +1615,395 @@ function mergeDraftsIntoData() {
   if (!DATA) return;
   if (!baseExams) baseExams = [...DATA.exams];
   const drafts = loadDrafts().filter(dr => {
-    // Auto-hide local draft once permanently synced into data.enc.json
     return !baseExams.some(be => be.tarih === dr.tarih && be.tur === dr.tur && Math.abs(be.toplam - dr.toplam) < 0.01 && be.yayin.toLowerCase() === dr.yayin.toLowerCase());
   });
   DATA.exams = [...baseExams, ...drafts].sort((a, b) => (a.tarih + a.id).localeCompare(b.tarih + b.id));
 }
 
-function renderQuickSubjectFields() {
-  const fields = quickTur === "TYT"
-    ? [
-        { id: "qs-tr", label: "Türkçe (40)" },
-        { id: "qs-sos", label: "Sosyal (20)" },
-        { id: "qs-mat", label: "Matematik (40)" },
-        { id: "qs-fen", label: "Fen (20)" }
-      ]
-    : [
-        { id: "qs-mat", label: "AYT Mat (40)" },
-        { id: "qs-fiz", label: "Fizik (14)" },
-        { id: "qs-kim", label: "Kimya (13)" },
-        { id: "qs-biy", label: "Biyoloji (13)" }
-      ];
-  document.getElementById("q-subjects").innerHTML = fields.map(f => `
-    <div class="f-group">
-      <label class="f-label" for="${f.id}">${f.label}</label>
-      <input id="${f.id}" class="f-input num" type="number" step="0.25" placeholder="Net" oninput="recalcQuickTotal()" />
+// --- Feature #5: Error Tags Persistence & Live Toggling (Owner-Only) ---
+function loadErrorTagsMap() {
+  try { return JSON.parse(localStorage.getItem(ERROR_TAGS_KEY) || "{}"); }
+  catch (_) { return {}; }
+}
+function saveErrorTagsMap(map) {
+  localStorage.setItem(ERROR_TAGS_KEY, JSON.stringify(map));
+}
+function getExamErrorTags(id) {
+  const map = loadErrorTagsMap();
+  return Array.isArray(map[id]) ? map[id] : [];
+}
+function toggleExamErrorTag(id, tagId) {
+  if (!isOwner() || !id) return;
+  const map = loadErrorTagsMap();
+  const cur = new Set(Array.isArray(map[id]) ? map[id] : []);
+  if (cur.has(tagId)) cur.delete(tagId); else cur.add(tagId);
+  if (cur.size) map[id] = [...cur]; else delete map[id];
+  saveErrorTagsMap(map);
+  tapHaptic(6);
+  const found = DATA && DATA.exams.find(x => x.id === id);
+  if (found) renderInspect(found);
+  if (state.view === "TYT" || state.view === "AYT") renderErrorAnalytics(state.view);
+}
+
+function renderErrorAnalytics(tur) {
+  const host = document.getElementById("error-analytics-section");
+  if (!host) return;
+  if (!isOwner()) { host.classList.add("hidden"); return; }
+  host.classList.remove("hidden");
+  const map = loadErrorTagsMap();
+  const validIds = new Set([
+    ...DATA.exams.filter(e => e.tur === tur).map(e => e.id),
+    ...getAllBranches(tur).map(b => b.id)
+  ]);
+  const counts = {};
+  ERROR_TAGS.forEach(t => { counts[t.id] = 0; });
+  let taggedExamCount = 0;
+  let totalHits = 0;
+  for (const [id, tags] of Object.entries(map)) {
+    if (!validIds.has(id) || !Array.isArray(tags) || !tags.length) continue;
+    taggedExamCount += 1;
+    for (const t of tags) {
+      if (counts[t] !== undefined) { counts[t] += 1; totalHits += 1; }
+    }
+  }
+  const ranked = [...ERROR_TAGS].map(t => ({ ...t, count: counts[t.id], pct: totalHits ? Math.round((counts[t.id] / totalHits) * 100) : 0 }))
+    .sort((a, b) => b.count - a.count);
+  const top = ranked[0];
+
+  host.innerHTML = `
+    <div class="section-head">
+      <div>
+        <h2 class="section-title serif">🔍 Hata Etiketi Mini Analizi (${tur}) 🔐</h2>
+        <p class="section-sub">${taggedExamCount ? `${taggedExamCount} etiketli sınav/branş kaydından net kaybı dağılımı` : "Grafikte herhangi bir denemeye dokunup alttaki hata etiketlerini işaretle"}</p>
+      </div>
+      ${taggedExamCount ? `<span class="tag terra">${taggedExamCount} kayıt</span>` : `<span class="tag">Hazır</span>`}
     </div>
+    ${!taggedExamCount ? `
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
+        Henüz <b>${tur}</b> için hata etiketi işaretlenmedi. Yukarıdaki zaman çizgisinden bir sınava dokunup <b>⏱️ Süre</b>, <b>👀 Dikkat</b>, <b>📚 Bilgi</b> veya <b>😰 Stres</b> seçtiğinde burada otomatik kayıp analizi oluşur.
+      </div>
+    ` : `
+      <div class="err-bars">
+        ${ranked.map(r => `
+          <div>
+            <div class="err-bar-head">
+              <span><b>${r.icon} ${r.label}</b></span>
+              <span class="num"><b>${r.count}</b> kez <span style="color:var(--muted)">(%${r.pct})</span></span>
+            </div>
+            <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${r.pct}%;background:${r.id === top.id ? 'var(--terra)' : 'var(--c1)'}"></div></div>
+          </div>
+        `).join("")}
+      </div>
+      <div class="err-insight">
+        <b>Koçluk Notu (${top.icon} ${top.label} · %${top.pct}):</b> ${top.tip}
+      </div>
+    `}
+  `;
+}
+
+// --- Feature #2: Branch Exam Tracker (Strictly Isolated from General Timelines) ---
+function loadLocalBranches() {
+  try { return JSON.parse(localStorage.getItem(BRANCH_KEY) || "[]"); }
+  catch (_) { return []; }
+}
+function saveLocalBranches(arr) {
+  localStorage.setItem(BRANCH_KEY, JSON.stringify(arr));
+}
+function getAllBranches(group) {
+  if (!isOwner()) return [];
+  const synced = (DATA && Array.isArray(DATA.branch_exams)) ? DATA.branch_exams : [];
+  const local = loadLocalBranches().filter(lb =>
+    !synced.some(sb => sb.tarih === lb.tarih && sb.dersKey === lb.dersKey && Math.abs(sb.net - lb.net) < 0.01)
+  );
+  let all = [...synced, ...local];
+  if (group) all = all.filter(b => b.group === group);
+  return all.sort((a, b) => (b.tarih + b.id).localeCompare(a.tarih + a.id));
+}
+function deleteLocalBranch(id) {
+  if (!isOwner()) return;
+  saveLocalBranches(loadLocalBranches().filter(b => b.id !== id));
+  const map = loadErrorTagsMap();
+  if (map[id]) { delete map[id]; saveErrorTagsMap(map); }
+  if (state.view === "TYT" || state.view === "AYT") {
+    renderBranchSection(state.view);
+    renderErrorAnalytics(state.view);
+  }
+}
+function setBranchFilter(key) {
+  state.branchFilter = key;
+  if (state.view === "TYT" || state.view === "AYT") renderBranchSection(state.view);
+}
+
+function renderBranchSection(tur) {
+  const host = document.getElementById("branch-section");
+  if (!host) return;
+  if (!isOwner()) { host.classList.add("hidden"); return; }
+  host.classList.remove("hidden");
+
+  const all = getAllBranches(tur);
+  const subjectsPresent = [...new Set(all.map(b => b.dersKey))];
+  if (state.branchFilter !== "ALL" && !subjectsPresent.includes(state.branchFilter)) {
+    state.branchFilter = "ALL";
+  }
+  const filtered = state.branchFilter === "ALL" ? all : all.filter(b => b.dersKey === state.branchFilter);
+  const avgNet = avg(filtered.map(b => b.net));
+  const avgPct = avg(filtered.map(b => b.soru > 0 ? (b.net / b.soru) * 100 : null));
+  const best = filtered.length ? filtered.reduce((a, b) => (b.net / (b.soru || 1)) > (a.net / (a.soru || 1)) ? b : a) : null;
+  const durations = filtered.map(b => b.sure).filter(x => x !== null && x !== undefined && x > 0);
+  const avgDur = durations.length ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null;
+
+  const subjectName = key => (BRANCH_SUBJECTS.find(s => s.key === key)?.label || key).replace(/^(TYT|AYT)\s+/, "");
+  const errMap = loadErrorTagsMap();
+
+  host.innerHTML = `
+    <div class="section-head">
+      <div>
+        <h2 class="section-title serif">📚 ${tur} Branş Denemeleri (${all.length}) 🔐</h2>
+        <p class="section-sub">Genel ${tur === "TYT" ? "120" : "80"} soruluk grafiğe karışmadan ayrı takip edilir</p>
+      </div>
+      <button type="button" class="mini-action" style="background:var(--gold);color:var(--gold-fg);border-color:transparent" onclick="openQuickAdd('BRANS')">+ Branş Ekle</button>
+    </div>
+
+    ${!all.length ? `
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
+        Henüz <b>${tur}</b> branş denemesi girilmedi. Sağ üstteki <b>+ Branş Ekle</b> butonuyla Paragraf, Geometri, Matematik veya Fen branş denemelerini (Net veya D/Y olarak) ekleyebilirsin.
+      </div>
+    ` : `
+      <div class="chip-row" style="margin-bottom:12px">
+        <button type="button" class="chip-btn" data-active="${state.branchFilter==='ALL'}" onclick="setBranchFilter('ALL')">Tümü (${all.length})</button>
+        ${subjectsPresent.map(k => {
+          const cnt = all.filter(b => b.dersKey === k).length;
+          return `<button type="button" class="chip-btn" data-active="${state.branchFilter===k}" onclick="setBranchFilter('${k}')">${escHtml(subjectName(k))} (${cnt})</button>`;
+        }).join("")}
+      </div>
+
+      <div class="grid-4" style="margin-bottom:12px">
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Branş Kaydı</div>
+          <div class="kpi-mini-val num">${filtered.length}</div>
+          <div class="kpi-mini-sub">${state.branchFilter === "ALL" ? tur + " genel" : escHtml(subjectName(state.branchFilter))}</div>
+        </div>
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Ortalama Net</div>
+          <div class="kpi-mini-val num">${fmtNum(avgNet)}</div>
+          <div class="kpi-mini-sub">Başarı: %${avgPct !== null ? Math.round(avgPct) : "—"}</div>
+        </div>
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">En Yüksek</div>
+          <div class="kpi-mini-val num" style="color:var(--sage)">${best ? fmtNum(best.net) + "/" + best.soru : "—"}</div>
+          <div class="kpi-mini-sub">${best ? escHtml(best.yayin) : "—"}</div>
+        </div>
+        <div class="kpi-mini">
+          <div class="kpi-mini-label">Ort. Süre</div>
+          <div class="kpi-mini-val num">${avgDur !== null ? avgDur + " dk" : "—"}</div>
+          <div class="kpi-mini-sub">${durations.length ? durations.length + " süreli kayıt" : "Süre girilmedi"}</div>
+        </div>
+      </div>
+
+      <div class="branch-list">
+        ${filtered.slice(0, 20).map(b => {
+          const pct = b.soru > 0 ? Math.max(0, Math.min(100, Math.round((b.net / b.soru) * 100))) : 0;
+          const bTags = (errMap[b.id] || b.tags || []);
+          const dyTxt = (b.dogru !== null && b.dogru !== undefined) ? ` · ${b.dogru}D ${b.yanlis ?? 0}Y` : "";
+          return `
+            <div class="branch-item">
+              <div class="branch-top">
+                <div style="min-width:0">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span class="tag gold">${escHtml(subjectName(b.dersKey))}</span>
+                    <b>${escHtml(b.yayin)}${b.ad ? " — " + escHtml(b.ad) : ""}</b>
+                  </div>
+                  <div class="branch-meta num" style="margin-top:3px">
+                    <span>${b.tarih}</span>
+                    ${dyTxt ? `<span>${dyTxt}</span>` : ""}
+                    ${b.sure ? `<span>· ⏱️ ${b.sure} dk</span>` : ""}
+                    ${b.notlar ? `<span>· ${escHtml(b.notlar)}</span>` : ""}
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <div class="branch-net num">${fmtNum(b.net)} <span style="font-size:11.5px;color:var(--muted);font-weight:600">/ ${b.soru} (%${pct})</span></div>
+                  ${b.local ? `<button type="button" class="mini-action" style="padding:3px 8px;font-size:10.5px" onclick="deleteLocalBranch('${b.id}')">Sil</button>` : ""}
+                </div>
+              </div>
+              <div class="sbar-bg"><div class="sbar-fill-new" style="width:${pct}%"></div></div>
+              ${bTags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap">${bTags.map(tid => { const td = ERROR_TAGS.find(x => x.id === tid); return td ? `<span class="tag terra" style="font-size:10.5px;padding:2px 8px">${td.icon} ${td.label}</span>` : ""; }).join("")}</div>` : ""}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `}
+  `;
+}
+
+// --- Upgraded Quick Exam Modal (TYT / AYT / Branş × Net / D-Y + Error Tags) ---
+function populateBranchSelect() {
+  const sel = document.getElementById("q-brans-ders");
+  if (!sel || sel.options.length > 0) return;
+  const tytOpts = BRANCH_SUBJECTS.filter(s => s.group === "TYT").map(s => `<option value="${s.key}">${s.label} (${s.max} soru)</option>`).join("");
+  const aytOpts = BRANCH_SUBJECTS.filter(s => s.group === "AYT").map(s => `<option value="${s.key}">${s.label} (${s.max} soru)</option>`).join("");
+  sel.innerHTML = `<optgroup label="TYT Branş">${tytOpts}</optgroup><optgroup label="AYT Sayısal Branş">${aytOpts}</optgroup>`;
+}
+
+function getSelectedBranchSpec() {
+  const key = document.getElementById("q-brans-ders")?.value || "TYT_MAT";
+  return BRANCH_SUBJECTS.find(s => s.key === key) || BRANCH_SUBJECTS[0];
+}
+
+function onBranchSubjectChange() {
+  const sp = getSelectedBranchSpec();
+  const soruInp = document.getElementById("q-brans-soru");
+  if (soruInp) soruInp.value = String(sp.max);
+  renderQuickSubjectFields();
+  recalcQuickTotal();
+}
+
+function getQuickSubjectSpecs() {
+  if (quickTur === "BRANS") {
+    const sp = getSelectedBranchSpec();
+    const maxSoru = Math.max(1, parseInt(document.getElementById("q-brans-soru")?.value, 10) || sp.max);
+    return [{ key: "brans", id: "qs-brans", label: sp.label, max: maxSoru }];
+  }
+  if (quickTur === "TYT") {
+    return [
+      { key: "tr", id: "qs-tr", label: "Türkçe", max: 40 },
+      { key: "sos", id: "qs-sos", label: "Sosyal", max: 20 },
+      { key: "mat", id: "qs-mat", label: "Matematik", max: 40 },
+      { key: "fen", id: "qs-fen", label: "Fen", max: 20 }
+    ];
+  }
+  return [
+    { key: "mat", id: "qs-mat", label: "AYT Mat", max: 40 },
+    { key: "fiz", id: "qs-fiz", label: "Fizik", max: 14 },
+    { key: "kim", id: "qs-kim", label: "Kimya", max: 13 },
+    { key: "biy", id: "qs-biy", label: "Biyoloji", max: 13 }
+  ];
+}
+
+function renderQuickSubjectFields() {
+  const host = document.getElementById("q-subjects");
+  const specs = getQuickSubjectSpecs();
+  if (quickInputMode === "DY") {
+    host.innerHTML = `
+      <div class="dy-list">
+        ${specs.map(f => `
+          <div class="dy-row" id="dyrow-${f.key}">
+            <div class="dy-subj">${f.label}<small>Max ${f.max} soru</small></div>
+            <input id="${f.id}-d" class="dy-inp num" type="number" min="0" max="${f.max}" step="1" placeholder="D" aria-label="${f.label} Doğru" oninput="recalcQuickTotal()" />
+            <input id="${f.id}-y" class="dy-inp num" type="number" min="0" max="${f.max}" step="1" placeholder="Y" aria-label="${f.label} Yanlış" oninput="recalcQuickTotal()" />
+            <div class="dy-net-badge num" id="dynet-${f.key}">— net</div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  } else {
+    host.innerHTML = specs.map(f => `
+      <div class="f-group">
+        <label class="f-label" for="${f.id}">${f.label} (${f.max})</label>
+        <input id="${f.id}" class="f-input num" type="number" step="0.25" max="${f.max}" placeholder="Net" oninput="recalcQuickTotal()" />
+      </div>
+    `).join("");
+  }
+}
+
+function renderQuickErrorTags() {
+  const host = document.getElementById("q-error-tags");
+  if (!host) return;
+  host.innerHTML = ERROR_TAGS.map(tg => `
+    <button type="button" class="etag-chip" data-active="${quickErrorTags.includes(tg.id)}" onclick="toggleQuickErrorTag('${tg.id}')">${tg.icon} ${tg.label}</button>
   `).join("");
+}
+
+function toggleQuickErrorTag(tagId) {
+  if (quickErrorTags.includes(tagId)) quickErrorTags = quickErrorTags.filter(x => x !== tagId);
+  else quickErrorTags.push(tagId);
+  renderQuickErrorTags();
+}
+
+function setQuickInputMode(mode) {
+  quickInputMode = mode;
+  document.getElementById("q-mode-net").dataset.active = (mode === "NET");
+  document.getElementById("q-mode-dy").dataset.active = (mode === "DY");
+  renderQuickSubjectFields();
+  document.getElementById("q-toplam").value = "";
 }
 
 function setQuickTur(t) {
   quickTur = t;
   document.getElementById("q-tur-tyt").dataset.active = (t === "TYT");
   document.getElementById("q-tur-ayt").dataset.active = (t === "AYT");
+  document.getElementById("q-tur-brans").dataset.active = (t === "BRANS");
+  const brBox = document.getElementById("q-branch-box");
+  const geoWrap = document.getElementById("q-geo-wrap");
+  const saveBtn = document.getElementById("q-save-btn");
+  if (t === "BRANS") {
+    populateBranchSelect();
+    if (brBox) brBox.classList.remove("hidden");
+    if (geoWrap) geoWrap.classList.add("hidden");
+    if (saveBtn) saveBtn.textContent = "Branşa Kaydet";
+    const sp = getSelectedBranchSpec();
+    const soruInp = document.getElementById("q-brans-soru");
+    if (soruInp && !soruInp.value) soruInp.value = String(sp.max);
+  } else {
+    if (brBox) brBox.classList.add("hidden");
+    if (geoWrap) geoWrap.classList.remove("hidden");
+    if (saveBtn) saveBtn.textContent = "Grafikte Gör (Taslak)";
+  }
   renderQuickSubjectFields();
   document.getElementById("q-toplam").value = "";
 }
 
-function recalcQuickTotal() {
-  const ids = quickTur === "TYT" ? ["qs-tr", "qs-sos", "qs-mat", "qs-fen"] : ["qs-mat", "qs-fiz", "qs-kim", "qs-biy"];
-  let sum = 0, any = false;
-  for (const id of ids) {
-    const v = parseFloat(document.getElementById(id)?.value);
-    if (!Number.isNaN(v)) { sum += v; any = true; }
+function computeSubjectValues() {
+  const specs = getQuickSubjectSpecs();
+  const out = {};
+  let sum = 0;
+  let filled = 0;
+  let overLimit = false;
+  for (const f of specs) {
+    if (quickInputMode === "DY") {
+      const dRaw = document.getElementById(`${f.id}-d`)?.value;
+      const yRaw = document.getElementById(`${f.id}-y`)?.value;
+      const d = dRaw !== "" && dRaw !== undefined ? parseFloat(dRaw) : NaN;
+      const y = yRaw !== "" && yRaw !== undefined ? parseFloat(yRaw) : NaN;
+      const rowEl = document.getElementById(`dyrow-${f.key}`);
+      const badgeEl = document.getElementById(`dynet-${f.key}`);
+      if (!Number.isNaN(d) || !Number.isNaN(y)) {
+        const dv = Number.isNaN(d) ? 0 : d;
+        const yv = Number.isNaN(y) ? 0 : y;
+        const bad = dv < 0 || yv < 0 || (dv + yv) > f.max;
+        if (bad) overLimit = true;
+        const net = Math.round((dv - yv / 4) * 100) / 100;
+        out[f.key] = { net, d: dv, y: yv, bad };
+        sum += net;
+        filled += 1;
+        if (rowEl) rowEl.classList.toggle("dy-err", bad);
+        if (badgeEl) badgeEl.textContent = bad ? `⚠️ >${f.max}` : `${fmtNum(net)} net`;
+      } else {
+        out[f.key] = { net: null, d: null, y: null, bad: false };
+        if (rowEl) rowEl.classList.remove("dy-err");
+        if (badgeEl) badgeEl.textContent = "— net";
+      }
+    } else {
+      const v = parseFloat(document.getElementById(f.id)?.value);
+      if (!Number.isNaN(v)) {
+        out[f.key] = { net: Math.round(v * 100) / 100, d: null, y: null, bad: false };
+        sum += v;
+        filled += 1;
+      } else {
+        out[f.key] = { net: null, d: null, y: null, bad: false };
+      }
+    }
   }
-  if (any) document.getElementById("q-toplam").value = (Math.round(sum * 100) / 100).toString();
+  return { out, sum: Math.round(sum * 100) / 100, filled, overLimit };
 }
 
-function openQuickAdd() {
+function recalcQuickTotal() {
+  const res = computeSubjectValues();
+  if (res.filled > 0) {
+    document.getElementById("q-toplam").value = res.sum.toString();
+  }
+}
+
+function openQuickAdd(initialTur) {
   if (!isOwner()) return;
   document.getElementById("q-tarih").value = new Date().toISOString().slice(0, 10);
   document.getElementById("q-yayin").value = "";
@@ -1600,8 +2011,22 @@ function openQuickAdd() {
   document.getElementById("q-geo").value = "";
   document.getElementById("q-toplam").value = "";
   document.getElementById("q-not").value = "";
+  const sureEl = document.getElementById("q-brans-sure");
+  if (sureEl) sureEl.value = "";
   document.getElementById("quick-status").textContent = "";
-  setQuickTur(state.view === "AYT" ? "AYT" : "TYT");
+  quickErrorTags = [];
+  renderQuickErrorTags();
+  populateBranchSelect();
+  if (initialTur === "BRANS" && state.view === "AYT") {
+    const sel = document.getElementById("q-brans-ders");
+    if (sel) sel.value = "AYT_MAT";
+  } else if (initialTur === "BRANS") {
+    const sel = document.getElementById("q-brans-ders");
+    if (sel) sel.value = "TYT_MAT";
+  }
+  const targetTur = initialTur || (state.view === "AYT" ? "AYT" : "TYT");
+  setQuickTur(targetTur);
+  if (targetTur === "BRANS") onBranchSubjectChange();
   document.getElementById("quick-modal").classList.remove("hidden");
 }
 
@@ -1612,13 +2037,44 @@ function closeQuickAdd() {
 function readQuickForm() {
   const tarih = document.getElementById("q-tarih").value || new Date().toISOString().slice(0, 10);
   const yayin = (document.getElementById("q-yayin").value || "Genel").trim();
-  const ad = (document.getElementById("q-ad").value || `${quickTur} Denemesi`).trim();
   const notlar = (document.getElementById("q-not").value || "").trim();
-  const geoRaw = parseFloat(document.getElementById("q-geo").value);
-  const geo = Number.isNaN(geoRaw) ? null : geoRaw;
-  const numOf = id => { const v = parseFloat(document.getElementById(id)?.value); return Number.isNaN(v) ? null : v; };
+  const calc = computeSubjectValues();
+  if (calc.overLimit) return { error: "Doğru + Yanlış toplamı dersin soru sayısını geçemez!" };
 
   let toplam = parseFloat(document.getElementById("q-toplam").value);
+  if (Number.isNaN(toplam) && calc.filled > 0) toplam = calc.sum;
+  if (Number.isNaN(toplam)) return null;
+  toplam = Math.round(toplam * 100) / 100;
+
+  if (quickTur === "BRANS") {
+    const sp = getSelectedBranchSpec();
+    const soru = Math.max(1, parseInt(document.getElementById("q-brans-soru")?.value, 10) || sp.max);
+    const sureRaw = parseInt(document.getElementById("q-brans-sure")?.value, 10);
+    const ad = (document.getElementById("q-ad").value || "").trim();
+    const bInfo = calc.out.brans || {};
+    return {
+      isBranch: true,
+      id: "BRANS-" + Date.now().toString(36),
+      tarih,
+      group: sp.group,
+      dersKey: sp.key,
+      dersLabel: sp.label,
+      soru,
+      sure: Number.isNaN(sureRaw) ? null : sureRaw,
+      yayin,
+      ad,
+      net: toplam,
+      dogru: bInfo.d ?? null,
+      yanlis: bInfo.y ?? null,
+      tags: [...quickErrorTags],
+      notlar,
+      local: true
+    };
+  }
+
+  const ad = (document.getElementById("q-ad").value || `${quickTur} Denemesi`).trim();
+  const geoRaw = parseFloat(document.getElementById("q-geo").value);
+  const geo = Number.isNaN(geoRaw) ? null : geoRaw;
   const rec = {
     id: "TASLAK-" + Date.now().toString(36),
     tarih,
@@ -1630,22 +2086,25 @@ function readQuickForm() {
     osym: false,
     draft: true,
     rank: "Yerel Taslak",
-    alt: notlar || "Telefondan hızlı taslak girişi"
+    alt: notlar || "Telefondan hızlı taslak girişi",
+    tags: [...quickErrorTags],
+    dyDetail: calc.out
   };
 
   if (quickTur === "TYT") {
-    rec.tr = numOf("qs-tr"); rec.sos = numOf("qs-sos"); rec.mat = numOf("qs-mat"); rec.fen = numOf("qs-fen");
-    const hasSub = [rec.tr, rec.sos, rec.mat, rec.fen].some(x => x !== null);
-    rec.ozet = !hasSub;
-    if (Number.isNaN(toplam) && hasSub) toplam = (rec.tr || 0) + (rec.sos || 0) + (rec.mat || 0) + (rec.fen || 0);
+    rec.tr = calc.out.tr?.net ?? null;
+    rec.sos = calc.out.sos?.net ?? null;
+    rec.mat = calc.out.mat?.net ?? null;
+    rec.fen = calc.out.fen?.net ?? null;
+    rec.ozet = [rec.tr, rec.sos, rec.mat, rec.fen].every(x => x === null);
   } else {
-    rec.mat = numOf("qs-mat"); rec.fiz = numOf("qs-fiz"); rec.kim = numOf("qs-kim"); rec.biy = numOf("qs-biy");
-    const hasSub = [rec.mat, rec.fiz, rec.kim, rec.biy].some(x => x !== null);
-    rec.ozet = !hasSub;
-    if (Number.isNaN(toplam) && hasSub) toplam = (rec.mat || 0) + (rec.fiz || 0) + (rec.kim || 0) + (rec.biy || 0);
+    rec.mat = calc.out.mat?.net ?? null;
+    rec.fiz = calc.out.fiz?.net ?? null;
+    rec.kim = calc.out.kim?.net ?? null;
+    rec.biy = calc.out.biy?.net ?? null;
+    rec.ozet = [rec.mat, rec.fiz, rec.kim, rec.biy].every(x => x === null);
   }
-  if (Number.isNaN(toplam)) return null;
-  rec.toplam = Math.round(toplam * 100) / 100;
+  rec.toplam = toplam;
   return rec;
 }
 
@@ -1655,13 +2114,35 @@ function saveQuickDraft() {
   const rec = readQuickForm();
   if (!rec) {
     st.style.color = "var(--terra)";
-    st.textContent = "En azından toplam net veya ders neti girmelisin.";
+    st.textContent = "En azından toplam net veya ders D/Y bilgisi girmelisin.";
+    return;
+  }
+  if (rec.error) {
+    st.style.color = "var(--terra)";
+    st.textContent = "⚠️ " + rec.error;
+    return;
+  }
+  if (rec.tags && rec.tags.length) {
+    const map = loadErrorTagsMap();
+    map[rec.id] = rec.tags;
+    saveErrorTagsMap(map);
+  }
+  if (rec.isBranch) {
+    const list = loadLocalBranches();
+    list.push(rec);
+    saveLocalBranches(list);
+    setView(rec.group);
+    renderBranchSection(rec.group);
+    renderErrorAnalytics(rec.group);
+    st.style.color = "var(--sage)";
+    st.textContent = `✓ ${rec.dersLabel} branş kaydı eklendi! (Genel ${rec.group} grafiğine karışmaz)`;
     return;
   }
   const drafts = loadDrafts();
   drafts.push(rec);
   saveDrafts(drafts);
   mergeDraftsIntoData();
+  resetChartMemo();
   bootDashboard();
   setView(rec.tur);
   st.style.color = "var(--sage)";
@@ -1672,17 +2153,35 @@ async function copyQuickForChat() {
   if (!isOwner()) return;
   const st = document.getElementById("quick-status");
   const rec = readQuickForm();
-  if (!rec) {
+  if (!rec || rec.error) {
     st.style.color = "var(--terra)";
-    st.textContent = "Kopyalamak için önce net bilgisi gir.";
+    st.textContent = rec && rec.error ? "⚠️ " + rec.error : "Kopyalamak için önce net veya D/Y gir.";
     return;
   }
-  const dersLine = rec.ozet
-    ? `Toplam Net: ${rec.toplam}`
-    : (rec.tur === "TYT"
-        ? `Türkçe: ${rec.tr ?? "-"}, Sosyal: ${rec.sos ?? "-"}, Mat: ${rec.mat ?? "-"}${rec.geo !== null ? ` (Geo: ${rec.geo})` : ""}, Fen: ${rec.fen ?? "-"} → Toplam: ${rec.toplam}`
-        : `Mat: ${rec.mat ?? "-"}${rec.geo !== null ? ` (Geo: ${rec.geo})` : ""}, Fizik: ${rec.fiz ?? "-"}, Kimya: ${rec.kim ?? "-"}, Biyo: ${rec.biy ?? "-"} → Toplam: ${rec.toplam}`);
-  const msg = `deneme ekle — ${rec.tarih} | ${rec.tur} | ${rec.yayin} ${rec.ad} | ${dersLine}${rec.alt && rec.alt !== "Telefondan hızlı taslak girişi" ? ` | Not: ${rec.alt}` : ""}`;
+  const tagText = (rec.tags && rec.tags.length)
+    ? ` | Hata: ${rec.tags.map(id => ERROR_TAGS.find(t => t.id === id)?.label || id).join(", ")}`
+    : "";
+
+  let msg = "";
+  if (rec.isBranch) {
+    const dyPart = rec.dogru !== null ? ` (${rec.dogru}D ${rec.yanlis ?? 0}Y)` : "";
+    const surePart = rec.sure ? ` | Süre: ${rec.sure} dk` : "";
+    const notPart = rec.notlar ? ` | Not: ${rec.notlar}` : "";
+    msg = `deneme ekle — ${rec.tarih} | ${rec.group}-Brans | ${rec.dersLabel} (${rec.soru} soru) | ${rec.yayin}${rec.ad ? " " + rec.ad : ""} | Net: ${rec.net}${dyPart}${surePart}${tagText}${notPart}`;
+  } else {
+    const fmtSub = (lbl, key, val) => {
+      if (val === null || val === undefined) return `${lbl}: -`;
+      const det = rec.dyDetail && rec.dyDetail[key];
+      const dy = (det && det.d !== null) ? ` (${det.d}D ${det.y ?? 0}Y)` : "";
+      return `${lbl}: ${val}${dy}`;
+    };
+    const dersLine = rec.ozet
+      ? `Toplam Net: ${rec.toplam}`
+      : (rec.tur === "TYT"
+          ? `${fmtSub("Türkçe", "tr", rec.tr)}, ${fmtSub("Sosyal", "sos", rec.sos)}, ${fmtSub("Mat", "mat", rec.mat)}${rec.geo !== null ? ` (Geo: ${rec.geo})` : ""}, ${fmtSub("Fen", "fen", rec.fen)} → Toplam: ${rec.toplam}`
+          : `${fmtSub("Mat", "mat", rec.mat)}${rec.geo !== null ? ` (Geo: ${rec.geo})` : ""}, ${fmtSub("Fizik", "fiz", rec.fiz)}, ${fmtSub("Kimya", "kim", rec.kim)}, ${fmtSub("Biyo", "biy", rec.biy)} → Toplam: ${rec.toplam}`);
+    msg = `deneme ekle — ${rec.tarih} | ${rec.tur} | ${rec.yayin} ${rec.ad} | ${dersLine}${tagText}${rec.alt && rec.alt !== "Telefondan hızlı taslak girişi" ? ` | Not: ${rec.alt}` : ""}`;
+  }
   try {
     await navigator.clipboard.writeText(msg);
     st.style.color = "var(--sage)";
@@ -1697,6 +2196,7 @@ function deleteLocalDraft(id) {
   const next = loadDrafts().filter(d => d.id !== id);
   saveDrafts(next);
   mergeDraftsIntoData();
+  resetChartMemo();
   bootDashboard();
 }
 
@@ -1737,7 +2237,9 @@ function exportJSON() {
     profile: DATA.profile,
     targets: DATA.targets,
     osym_official: DATA.osym_official,
-    exams: DATA.exams
+    exams: DATA.exams,
+    branch_exams: getAllBranches(),
+    error_tags: loadErrorTagsMap()
   };
   triggerDownload(`yks-deneme-yedek-${day}.json`, JSON.stringify(out, null, 2), "application/json;charset=utf-8");
 }
@@ -1758,250 +2260,25 @@ function getPendingFcCount() {
 function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-function cleanCozum(raw, tuzak) {
-  if (!raw) return "";
-  let s = raw.replace(/> \*Not:\*[\s\S]*$/m, "").replace(/\*\*/g, "").trim();
-  s = s.replace(/^Çözüm Stratejisi & Kritik Adım:\s*/i, "").trim();
-  if (tuzak && s.toLowerCase() === tuzak.trim().toLowerCase()) return "";
-  return s;
-}
-function getFilteredFlashcards() {
-  if (!isOwner() || !DATA || !Array.isArray(DATA.flashcards)) return [];
-  const prog = loadFcProgress();
-  const q = (state.fcSearch || "").toLowerCase().trim();
-  let list = DATA.flashcards.filter(c => {
-    if (state.fcSubject !== "ALL" && c.ders !== state.fcSubject) return false;
-    if (state.fcOnlyPending && prog[c.id] === "good") return false;
-    if (q && !(c.id + " " + c.ders + " " + c.konu + " " + c.alt + " " + c.ozet + " " + c.tuzak + " " + c.kaynak).toLowerCase().includes(q)) return false;
-    return true;
+
+// --- Lazy-Load Module Engine (Loads cards.min.js / sim.min.js on demand) ---
+const __loadedMods = new Set();
+const __loadingMods = new Map();
+function ensureModule(name, src) {
+  if (name === "cards" && typeof renderCards === "function") return Promise.resolve();
+  if (name === "sim" && typeof renderSim === "function") return Promise.resolve();
+  if (__loadedMods.has(name)) return Promise.resolve();
+  if (__loadingMods.has(name)) return __loadingMods.get(name);
+  const p = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = true;
+    s.onload = () => { __loadedMods.add(name); __loadingMods.delete(name); resolve(); };
+    s.onerror = () => { __loadingMods.delete(name); reject(new Error(name + " yüklenemedi")); };
+    document.head.appendChild(s);
   });
-  if (Array.isArray(state.fcOrder) && state.fcOrder.length) {
-    const rank = new Map(state.fcOrder.map((id, idx) => [id, idx]));
-    list = [...list].sort((a, b) => (rank.get(a.id) ?? 9999) - (rank.get(b.id) ?? 9999));
-  }
-  return list;
-}
-function setFcSubject(subj) {
-  if (!isOwner()) return;
-  state.fcSubject = subj;
-  state.fcIndex = 0;
-  state.fcRevealed = false;
-  renderCards();
-}
-function toggleFcPending() {
-  if (!isOwner()) return;
-  state.fcOnlyPending = !state.fcOnlyPending;
-  state.fcIndex = 0;
-  state.fcRevealed = false;
-  renderCards();
-}
-function shuffleFc() {
-  if (!isOwner() || !DATA || !Array.isArray(DATA.flashcards)) return;
-  const ids = DATA.flashcards.map(c => c.id);
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  state.fcOrder = ids;
-  state.fcIndex = 0;
-  state.fcRevealed = false;
-  renderCards();
-}
-function stepFc(delta) {
-  if (!isOwner()) return;
-  const list = getFilteredFlashcards();
-  if (!list.length) return;
-  state.fcIndex = (state.fcIndex + delta + list.length) % list.length;
-  state.fcRevealed = false;
-  renderCards();
-}
-function revealFc() {
-  if (!isOwner()) return;
-  state.fcRevealed = true;
-  renderCards();
-}
-function markFc(id, status) {
-  if (!isOwner()) return;
-  const prog = loadFcProgress();
-  prog[id] = status;
-  saveFcProgress(prog);
-  state.fcRevealed = false;
-  const list = getFilteredFlashcards();
-  if (status === "good" && state.fcOnlyPending) {
-    if (state.fcIndex >= list.length) state.fcIndex = Math.max(0, list.length - 1);
-  } else if (list.length) {
-    state.fcIndex = (state.fcIndex + 1) % list.length;
-  }
-  const dCards = document.getElementById("dtab-cards");
-  if (dCards) dCards.textContent = `Tekrar (${getPendingFcCount()})`;
-  renderCards();
-}
-function resetFcProgress() {
-  if (!isOwner()) return;
-  if (!confirm("Bu cihazdaki tüm 'Bildim' işaretleri sıfırlansın mı?")) return;
-  saveFcProgress({});
-  state.fcIndex = 0;
-  state.fcRevealed = false;
-  const dCards = document.getElementById("dtab-cards");
-  if (dCards && DATA.flashcards) dCards.textContent = `Tekrar (${DATA.flashcards.length})`;
-  renderCards();
-}
-async function copyMasteredFcForChat(btnEl) {
-  if (!isOwner()) return;
-  const prog = loadFcProgress();
-  const goodIds = Object.keys(prog).filter(k => prog[k] === "good");
-  if (!goodIds.length) {
-    alert("Henüz 'Bildim' olarak işaretlediğin kart yok.");
-    return;
-  }
-  const msg = `Yanlış soru tekrarında şu kartları bildim, kasada seviyelerini yükseltip sonraki tekrar tarihlerini güncelle: ${goodIds.join(", ")}`;
-  const orig = btnEl ? btnEl.textContent : "";
-  try {
-    await navigator.clipboard.writeText(msg);
-    if (btnEl) {
-      btnEl.textContent = `✓ ${goodIds.length} Kart Kopyalandı!`;
-      setTimeout(() => { btnEl.textContent = orig; }, 2500);
-    }
-  } catch (_) {
-    prompt("Sohbete yapıştırmak için kopyala:", msg);
-  }
-}
-
-function renderFcCardSlot() {
-  const slot = document.getElementById("fc-card-slot");
-  if (!slot || !isOwner()) return;
-  const all = DATA.flashcards || [];
-  const prog = loadFcProgress();
-  const doneCount = all.filter(c => prog[c.id] === "good").length;
-  const list = getFilteredFlashcards();
-  if (state.fcIndex >= list.length) state.fcIndex = Math.max(0, list.length - 1);
-  const card = list[state.fcIndex] || null;
-
-  if (!card) {
-    slot.innerHTML = `
-      <div class="fc-card" style="text-align:center;padding:28px 20px">
-        <div style="font-size:30px">🎉</div>
-        <div class="serif" style="font-size:20px;font-weight:700">Bu filtrede bekleyen kart kalmadı!</div>
-        <div class="section-sub">İstersen 'Tüm Kartlar'a geçip genel tekrar yapabilir veya bildiklerini sohbete kopyalayabilirsin.</div>
-        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:4px">
-          <button type="button" class="mini-action" onclick="toggleFcPending()">Tüm Kartları Göster</button>
-          <button type="button" class="mini-action" onclick="copyMasteredFcForChat(this)">📋 Bildiklerimi Kasaya Aktar</button>
-        </div>
-      </div>
-    `;
-    return;
-  }
-
-  const st = prog[card.id];
-  const cleanSol = cleanCozum(card.cozum, card.tuzak);
-  const showAnswer = card.cevap && !/tekrar oturumunda/i.test(card.cevap);
-  slot.innerHTML = `
-    <div class="fc-card">
-      <div class="fc-meta-row">
-        <div class="chip-row">
-          <span class="tag gold">${escHtml(card.ders)}</span>
-          <span class="tag">${escHtml(card.sinav)}</span>
-          <span class="tag terra">${escHtml(card.hata || "tekrar")}</span>
-          ${st === "good" ? `<span class="tag sage">✓ Bildim</span>` : (st === "again" ? `<span class="tag terra">↻ Tekrar</span>` : "")}
-        </div>
-        <span class="num" style="font-size:12px;color:var(--muted);font-weight:700">${escHtml(card.id)} · ${state.fcIndex + 1} / ${list.length}</span>
-      </div>
-
-      <div>
-        <div style="font-size:16px;font-weight:700">${escHtml(card.konu)}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px">${escHtml(card.alt)}${card.kaynak ? " · " + escHtml(card.kaynak) : ""}</div>
-      </div>
-
-      <div class="fc-question">${escHtml(card.ozet)}</div>
-
-      ${!state.fcRevealed ? `
-        <button type="button" class="fc-reveal-btn" onclick="revealFc()">👁 Cevabı, Çözüm Stratejisini & Tuzağı Göster</button>
-      ` : `
-        <div class="fc-answer-box">
-          ${showAnswer ? `<div class="fc-tip"><b>Doğru Cevap:</b> ${escHtml(card.cevap)}</div>` : ""}
-          ${card.tuzak ? `
-            <div class="fc-trap">
-              <div class="fc-trap-label">⚠ Tuzak & Kritik Adım</div>
-              <div>${escHtml(card.tuzak)}</div>
-            </div>
-          ` : ""}
-          ${cleanSol ? `
-            <div class="fc-tip">
-              <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--sage);margin-bottom:3px">Çözüm Notu</div>
-              <div>${escHtml(cleanSol)}</div>
-            </div>
-          ` : ""}
-          ${card.kodlama ? `<div class="fc-tip"><b>💡 Kodlama:</b> ${escHtml(card.kodlama)}</div>` : ""}
-          ${card.drive ? `<a class="mini-action" style="text-decoration:none;width:fit-content" href="${escHtml(card.drive)}" target="_blank" rel="noopener">📸 Sorunun Orijinal Fotoğrafını Aç (Drive) ↗</a>` : ""}
-
-          <div class="fc-actions">
-            <button type="button" class="fc-btn-again" onclick="markFc('${card.id}','again')">↻ Tekrar Et</button>
-            <button type="button" class="fc-btn-good" onclick="markFc('${card.id}','good')">✓ Bildim</button>
-          </div>
-        </div>
-      `}
-
-      <div class="fc-nav-row" style="border-top:1px solid var(--border);padding-top:10px">
-        <button type="button" class="mini-action" onclick="stepFc(-1)">‹ Önceki</button>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="mini-action" onclick="shuffleFc()">🔀 Karıştır</button>
-          <button type="button" class="mini-action" onclick="copyMasteredFcForChat(this)">📋 Kasaya Aktar (${doneCount})</button>
-        </div>
-        <button type="button" class="mini-action" onclick="stepFc(1)">Sonraki ›</button>
-      </div>
-    </div>
-  `;
-}
-
-function renderCards() {
-  const box = document.getElementById("view-cards");
-  if (!box) return;
-  if (!isOwner()) {
-    box.innerHTML = "";
-    return;
-  }
-  const all = DATA.flashcards || [];
-  if (!all.length) {
-    box.innerHTML = `<section class="card"><h2 class="section-title serif">Yanlış Soru Havuzu</h2><p class="section-sub">Henüz senkronize edilmiş kart yok.</p></section>`;
-    return;
-  }
-  const prog = loadFcProgress();
-  const doneCount = all.filter(c => prog[c.id] === "good").length;
-  const pct = Math.round((doneCount / all.length) * 100);
-
-  const counts = {};
-  for (const c of all) counts[c.ders] = (counts[c.ders] || 0) + 1;
-  const subjects = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-
-  box.innerHTML = `
-    <section class="card">
-      <div class="section-head" style="margin-bottom:10px">
-        <div>
-          <h2 class="section-title serif">Yanlış Soru Tekrar Modu (${all.length} Kart) 🔐</h2>
-          <p class="section-sub">Yalnızca yöneticiye özel · Metroda/molada çevrimdışı flashcard tekrarı</p>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="chip-btn" data-active="${state.fcOnlyPending}" onclick="toggleFcPending()">${state.fcOnlyPending ? "Sadece Bekleyenler" : "Tüm Kartlar"}</button>
-          <button type="button" class="mini-action" onclick="resetFcProgress()">Sıfırla</button>
-        </div>
-      </div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:5px" class="num">
-        <span>İlerleme: <b style="color:var(--fg)">${doneCount} / ${all.length}</b> kart öğrenildi</span>
-        <span><b>%${pct}</b></span>
-      </div>
-      <div class="fc-progress-track" style="margin-bottom:12px"><div class="fc-progress-fill" style="width:${pct}%"></div></div>
-      <div class="tbl-tools" style="margin-bottom:0">
-        <div class="chip-row">
-          <button type="button" class="chip-btn" data-active="${state.fcSubject==='ALL'}" onclick="setFcSubject('ALL')">Tümü (${all.length})</button>
-          ${subjects.map(([d, n]) => `<button type="button" class="chip-btn" data-active="${state.fcSubject===d}" onclick="setFcSubject('${d}')">${escHtml(d)} (${n})</button>`).join("")}
-        </div>
-        <input class="search-box" type="search" placeholder="Konu, tuzak, kaynak ara..." value="${escHtml(state.fcSearch)}" oninput="state.fcSearch=this.value;state.fcIndex=0;state.fcRevealed=false;renderFcCardSlot()" />
-      </div>
-    </section>
-
-    <div id="fc-card-slot"></div>
-  `;
-  renderFcCardSlot();
+  __loadingMods.set(name, p);
+  return p;
 }
 
 // --- Priority #5: Clean A4 PDF / Counselor Report ---
@@ -2123,426 +2400,6 @@ function printReport() {
   window.print();
 }
 
-// --- Owner-Only: Tıp Hedefi Simülatörü & "En Hızlı Net Kazancı" Radarı ---
-const SIM_SPECS = {
-  TYT: [
-    { k: "tr", l: "TYT Türkçe", max: 40, w: 1.32, share: 36 / 105, fcDers: ["Türkçe"] },
-    { k: "sos", l: "TYT Sosyal", max: 20, w: 1.36, share: 17 / 105, fcDers: ["Coğrafya"] },
-    { k: "mat", l: "TYT Matematik", max: 40, w: 1.32, share: 34 / 105, fcDers: ["Matematik", "Geometri"] },
-    { k: "fen", l: "TYT Fen", max: 20, w: 1.36, share: 18 / 105, fcDers: ["Fizik", "Kimya", "Biyoloji"] }
-  ],
-  AYT: [
-    { k: "mat", l: "AYT Matematik", max: 40, w: 3.00, share: 35 / 72, fcDers: ["Matematik", "Geometri"] },
-    { k: "fiz", l: "AYT Fizik", max: 14, w: 2.85, share: 13 / 72, fcDers: ["Fizik"] },
-    { k: "kim", l: "AYT Kimya", max: 13, w: 3.07, share: 12 / 72, fcDers: ["Kimya"] },
-    { k: "biy", l: "AYT Biyoloji", max: 13, w: 3.07, share: 12 / 72, fcDers: ["Biyoloji"] }
-  ]
-};
-let simVals = null;
-
-function getOwnerObpNum() {
-  if (!DATA || !DATA.profile || !DATA.profile.obp) return 450;
-  const n = parseFloat(String(DATA.profile.obp).replace(",", "."));
-  return Number.isNaN(n) ? 450 : n;
-}
-
-function getCurrent26SubjectAvgs() {
-  const tyt26 = DATA.exams.filter(e => e.tur === "TYT" && !e.ozet && e.sezon === "2026-27");
-  const ayt26 = DATA.exams.filter(e => e.tur === "AYT" && !e.ozet && e.sezon === "2026-27");
-  const round25 = v => v === null ? 0 : Math.round(v * 4) / 4;
-  return {
-    tyt: {
-      tr: round25(avg(tyt26.map(e => e.tr))) || 30,
-      sos: round25(avg(tyt26.map(e => e.sos))) || 15,
-      mat: round25(avg(tyt26.map(e => e.mat))) || 24,
-      fen: round25(avg(tyt26.map(e => e.fen))) || 14
-    },
-    ayt: {
-      mat: round25(avg(ayt26.map(e => e.mat))) || 32,
-      fiz: round25(avg(ayt26.map(e => e.fiz))) || 10.5,
-      kim: round25(avg(ayt26.map(e => e.kim))) || 10.75,
-      biy: round25(avg(ayt26.map(e => e.biy))) || 8
-    }
-  };
-}
-
-function getScaledTargets(tytTgt, aytTgt) {
-  const clamp = (v, m) => Math.round(Math.min(m, Math.max(0, v)) * 4) / 4;
-  return {
-    tyt: {
-      tr: clamp(tytTgt * (36 / 105), 40),
-      sos: clamp(tytTgt * (17 / 105), 20),
-      mat: clamp(tytTgt * (34 / 105), 40),
-      fen: clamp(tytTgt * (18 / 105), 20)
-    },
-    ayt: {
-      mat: clamp(aytTgt * (35 / 72), 40),
-      fiz: clamp(aytTgt * (13 / 72), 14),
-      kim: clamp(aytTgt * (12 / 72), 13),
-      biy: clamp(aytTgt * (12 / 72), 13)
-    }
-  };
-}
-
-// Real 2026 YÖK Atlas Devlet Tıp Benchmarks (Sadece Devlet — Sıfır Vakıf/Özel!)
-const YOK_DEVLET_TIP_2026 = [
-  { name: "İÜ-Cerrahpaşa Tıp (İng.)", score: 542.97, rank: 728 },
-  { name: "Hacettepe Tıp (Türkçe)", score: 537.81, rank: 1586 },
-  { name: "İÜ-Cerrahpaşa Tıp (Türkçe)", score: 535.36, rank: 2067 },
-  { name: "İstanbul Üni. (Çapa) Tıp", score: 530.37, rank: 3392 },
-  { name: "Marmara Tıp (İng.)", score: 525.20, rank: 5101 },
-  { name: "İstanbul Medeniyet Tıp", score: 518.97, rank: 7888 },
-  { name: "Selçuk Üniversitesi Tıp", score: 514.43, rank: 10263 },
-  { name: "Necmettin Erbakan Üni. Tıp", score: 509.07, rank: 13482 },
-  { name: "Devlet Tıp Ortancası (100 prg.)", score: 506.61, rank: 15114 },
-  { name: "Ağrı İÇÜ Tıp (En Düşük Devlet)", score: 497.25, rank: 21679 }
-];
-
-// 2026 YÖK Atlas & ÖSYM SAY calibrated score & ranking estimator (Devlet Tıp odaklı)
-function computeSimOutcome(vals) {
-  const tytNet = vals.tyt.tr + vals.tyt.sos + vals.tyt.mat + vals.tyt.fen;
-  const aytNet = vals.ayt.mat + vals.ayt.fiz + vals.ayt.kim + vals.ayt.biy;
-  // Exact 2026 YKS anchor: 88.75 TYT + 53.00 AYT => 383.31 Ham SAY (+6.02 calibration offset)
-  const hamRaw = 100 + 6.02
-    + vals.tyt.tr * 1.32 + vals.tyt.sos * 1.36 + vals.tyt.mat * 1.32 + vals.tyt.fen * 1.36
-    + vals.ayt.mat * 3.00 + vals.ayt.fiz * 2.85 + vals.ayt.kim * 3.07 + vals.ayt.biy * 3.07;
-  const ham = Math.min(500, Math.max(100, hamRaw));
-  const obpAdd = getOwnerObpNum() * 0.12;
-  const ySay = Math.min(560, ham + obpAdd);
-
-  // 22 verified 2026 YÖK Atlas / ÖSYM SAY placement anchor points
-  const anchors = [
-    [559.70, 1],
-    [552.86, 65],
-    [542.97, 728],
-    [537.81, 1586],
-    [535.36, 2067],
-    [530.37, 3392],
-    [525.20, 5101],
-    [518.97, 7888],
-    [514.43, 10263],
-    [509.07, 13482],
-    [506.61, 15114],
-    [502.12, 18117],
-    [499.56, 20012],
-    [497.25, 21679],
-    [486.20, 30623],
-    [477.30, 38338],
-    [465.44, 49111],
-    [440.23, 73117],
-    [402.25, 114158],
-    [342.65, 170779],
-    [303.11, 302096],
-    [274.18, 406801]
-  ];
-  let estRank = 450000;
-  if (ySay >= anchors[0][0]) estRank = anchors[0][1];
-  else {
-    for (let i = 0; i < anchors.length - 1; i++) {
-      const [s1, r1] = anchors[i], [s2, r2] = anchors[i + 1];
-      if (ySay <= s1 && ySay >= s2) {
-        const t = (s1 - ySay) / (s1 - s2);
-        estRank = Math.round(Math.exp(Math.log(r1) + t * (Math.log(r2) - Math.log(r1))));
-        break;
-      }
-    }
-  }
-
-  // Strictly Devlet Tıp 2026 YÖK Atlas cutoffs (lowest state med: 497.25 / 21,679)
-  let bandTitle = "";
-  let bandSub = "";
-  let bandOk = false;
-  if (ySay >= 530.37) {
-    bandTitle = "🏛️ Çapa / Cerrahpaşa Devlet Tıp Bandı (≤ 3.392)";
-    bandSub = "2026 YÖK Atlas'a göre en üst devlet tıp fakülteleri menzilinde!";
-    bandOk = true;
-  } else if (ySay >= 514.43) {
-    bandTitle = "🩺 Selçuk & Üst Devlet Tıp Bandı (≤ 10.263)";
-    bandSub = `Selçuk Tıp (514,43) ve Necmettin Erbakan (509,07) üstündesin · Çapa'ya +${fmtNum(530.37 - ySay)} puan.`;
-    bandOk = true;
-  } else if (ySay >= 509.07) {
-    bandTitle = "🩺 Necmettin Erbakan Devlet Tıp Bandı (≤ 13.482)";
-    bandSub = `NEÜ Tıp (509,07) tutuyor · Selçuk Tıp'a +${fmtNum(514.43 - ySay)} puan kaldı.`;
-    bandOk = true;
-  } else if (ySay >= 497.25) {
-    bandTitle = "✅ Devlet Tıp Sınırı Aşıldı (≤ 21.679 · 2026 YÖK Atlas)";
-    bandSub = `En düşük devlet tıp (Ağrı İÇÜ: 497,25) geçildi · NEÜ Tıp'a +${fmtNum(509.07 - ySay)} puan kaldı.`;
-    bandOk = true;
-  } else {
-    const gapPts = Math.max(0, 497.25 - ySay);
-    const eqAyt = gapPts / 3.0;
-    bandTitle = `📈 En Düşük Devlet Tıp'a (497,25 · 21.679) +${fmtNum(gapPts)} Puan`;
-    bandSub = `Yaklaşık +${fmtNum(eqAyt)} AYT neti (veya +${fmtNum(gapPts / 1.33)} TYT neti) ile 2026 Devlet Tıp tabanına girilir.`;
-    bandOk = false;
-  }
-
-  return { tytNet, aytNet, ham, obpAdd, ySay, estRank, bandTitle, bandSub, bandOk };
-}
-
-function renderYokRowsHtml(ySay) {
-  return YOK_DEVLET_TIP_2026.map(u => {
-    const ok = ySay >= u.score;
-    const diff = u.score - ySay;
-    return `
-      <div class="yok-row ${ok ? 'reached' : ''}">
-        <div style="min-width:0">
-          <div style="font-weight:700">${ok ? "✅ " : ""}${u.name}</div>
-          <div style="font-size:11px;color:var(--muted)" class="num">2026 YÖK Atlas: ${fmtNum(u.score)} puan · #${u.rank.toLocaleString("tr-TR")}</div>
-        </div>
-        <span class="tag ${ok ? 'sage' : ''} num" style="flex-shrink:0">${ok ? `+${fmtNum(ySay - u.score)}` : `-${fmtNum(diff)} puan`}</span>
-      </div>
-    `;
-  }).join("");
-}
-
-function updateSimLive() {
-  if (!isOwner() || !simVals) return;
-  const o = computeSimOutcome(simVals);
-  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-  setTxt("sim-ysay", fmtNum(o.ySay));
-  setTxt("sim-ham", `Ham ${fmtNum(o.ham)} + OBP ${fmtNum(o.obpAdd)}`);
-  setTxt("sim-rank", `~${o.estRank.toLocaleString("tr-TR")}`);
-  setTxt("sim-tyt-tot", `${fmtNum(o.tytNet)} / 120`);
-  setTxt("sim-ayt-tot", `${fmtNum(o.aytNet)} / 80`);
-  setTxt("sim-band-title", o.bandTitle);
-  setTxt("sim-band-sub", o.bandSub);
-  const bar = document.getElementById("sim-band-bar");
-  if (bar) bar.classList.toggle("warn", !o.bandOk);
-  const yokHost = document.getElementById("sim-yok-list");
-  if (yokHost) yokHost.innerHTML = renderYokRowsHtml(o.ySay);
-}
-
-function onSimSlide(group, key, rawVal) {
-  if (!isOwner() || !simVals) return;
-  const v = parseFloat(rawVal);
-  simVals[group][key] = Number.isNaN(v) ? 0 : v;
-  const lbl = document.getElementById(`sim-val-${group}-${key}`);
-  if (lbl) lbl.textContent = fmtNum(simVals[group][key]);
-  updateSimLive();
-}
-
-function applySimPreset(preset) {
-  if (!isOwner() || !DATA) return;
-  if (preset === "CURRENT") {
-    simVals = getCurrent26SubjectAvgs();
-  } else if (preset === "TARGET") {
-    simVals = getScaledTargets(DATA.targets.TYT, DATA.targets.AYT);
-  } else if (preset === "DEVLET_MIN") {
-    simVals = getScaledTargets(98, 68);
-  } else if (preset === "DEVLET_MID") {
-    simVals = getScaledTargets(104, 71);
-  } else if (preset === "DEVLET_TOP") {
-    simVals = getScaledTargets(110, 75);
-  } else if (preset === "YKS2026") {
-    simVals = {
-      tyt: { tr: 33.75, sos: 15, mat: 22.5, fen: 17.5 },
-      ayt: { mat: 21.5, fiz: 12.75, kim: 10.5, biy: 8.25 }
-    };
-  }
-  renderSim();
-}
-
-function applySimAsTargets() {
-  if (!isOwner() || !simVals || !DATA) return;
-  const o = computeSimOutcome(simVals);
-  DATA.targets.TYT = Math.round(o.tytNet * 100) / 100;
-  DATA.targets.AYT = Math.round(o.aytNet * 100) / 100;
-  localStorage.setItem(TARGETS_KEY, JSON.stringify({ TYT: DATA.targets.TYT, AYT: DATA.targets.AYT }));
-  const btn = document.getElementById("sim-apply-tgt-btn");
-  if (btn) {
-    btn.textContent = `✓ Hedefler Güncellendi (${fmtNum(DATA.targets.TYT)} / ${fmtNum(DATA.targets.AYT)})`;
-    setTimeout(() => { if (btn) btn.textContent = "🎯 Bu Netleri Hedef Yap"; }, 2500);
-  }
-}
-
-function jumpToFcSubject(ders) {
-  if (!isOwner()) return;
-  state.fcSubject = ders;
-  state.fcIndex = 0;
-  state.fcRevealed = false;
-  setView("CARDS");
-}
-
-function buildRadarItems() {
-  const cur = getCurrent26SubjectAvgs();
-  const tgts = getScaledTargets(DATA.targets.TYT, DATA.targets.AYT);
-  const cards = DATA.flashcards || [];
-
-  const topicMap = (dersList) => {
-    const counts = {};
-    let total = 0;
-    for (const c of cards) {
-      if (dersList.includes(c.ders)) {
-        total++;
-        const k = c.konu || c.ders;
-        counts[k] = (counts[k] || 0) + 1;
-      }
-    }
-    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    return { total, top, primaryDers: dersList[0] };
-  };
-
-  const rows = [];
-  for (const sp of SIM_SPECS.TYT) {
-    const cVal = cur.tyt[sp.k];
-    const tVal = tgts.tyt[sp.k];
-    const gap = Math.max(0, tVal - cVal);
-    rows.push({
-      tur: "TYT", label: sp.l, max: sp.max, cur: cVal, tgt: tVal,
-      gap, ptsGain: gap * sp.w, weight: sp.w, ...topicMap(sp.fcDers)
-    });
-  }
-  for (const sp of SIM_SPECS.AYT) {
-    const cVal = cur.ayt[sp.k];
-    const tVal = tgts.ayt[sp.k];
-    const gap = Math.max(0, tVal - cVal);
-    rows.push({
-      tur: "AYT", label: sp.l, max: sp.max, cur: cVal, tgt: tVal,
-      gap, ptsGain: gap * sp.w, weight: sp.w, ...topicMap(sp.fcDers)
-    });
-  }
-  return rows.sort((a, b) => b.ptsGain - a.ptsGain);
-}
-
-function renderSim() {
-  const box = document.getElementById("view-sim");
-  if (!box) return;
-  if (!isOwner()) { box.innerHTML = ""; return; }
-  if (!simVals) simVals = getCurrent26SubjectAvgs();
-
-  const o = computeSimOutcome(simVals);
-  const radar = buildRadarItems();
-
-  const sliderBlock = (group, specs) => specs.map(sp => {
-    const v = simVals[group][sp.k];
-    return `
-      <div class="sim-slider-row">
-        <div class="sim-slider-head">
-          <span><b>${sp.l}</b> <span style="font-size:11px;color:var(--muted)">(×${fmtNum(sp.w)} puan)</span></span>
-          <span class="num" style="font-weight:700"><span id="sim-val-${group}-${sp.k}">${fmtNum(v)}</span> <span style="color:var(--muted);font-weight:500">/ ${sp.max}</span></span>
-        </div>
-        <input class="sim-range" type="range" min="0" max="${sp.max}" step="0.25" value="${v}" oninput="onSimSlide('${group}','${sp.k}',this.value)" />
-      </div>
-    `;
-  }).join("");
-
-  box.innerHTML = `
-    <section class="sim-hero">
-      <div class="section-head" style="margin-bottom:0">
-        <div>
-          <h2 class="section-title serif">🩺 Devlet Tıp Simülatörü (2026 YÖK Atlas) 🔐</h2>
-          <p class="section-sub">${escHtml(DATA.profile.goal)} · OBP ${escHtml(DATA.profile.obp || "—")} · Yalnızca 100 Devlet Tıp programı (728 – 21.679)</p>
-        </div>
-        <button type="button" class="mini-action" onclick="setView('HUB')">← Özet'e Dön</button>
-      </div>
-
-      <div class="chip-row">
-        <button type="button" class="chip-btn" onclick="applySimPreset('CURRENT')">📊 2026–27 Güncel</button>
-        <button type="button" class="chip-btn" onclick="applySimPreset('TARGET')">🎯 Hedefim (${fmtNum(DATA.targets.TYT)}/${fmtNum(DATA.targets.AYT)})</button>
-        <button type="button" class="chip-btn" onclick="applySimPreset('DEVLET_MIN')">🏥 Devlet Taban (98/68)</button>
-        <button type="button" class="chip-btn" onclick="applySimPreset('DEVLET_MID')">🩺 Selçuk/NEÜ (104/71)</button>
-        <button type="button" class="chip-btn" onclick="applySimPreset('DEVLET_TOP')">🏛️ Çapa/Cerrahpaşa (110/75)</button>
-        <button type="button" class="chip-btn" onclick="applySimPreset('YKS2026')">📋 2026 YKS Gerçeğim</button>
-      </div>
-
-      <div class="sim-score-grid">
-        <div class="sim-metric">
-          <div class="sim-metric-l">Tahmini Y-SAY</div>
-          <div class="sim-metric-v num" id="sim-ysay" style="color:var(--gold-strong)">${fmtNum(o.ySay)}</div>
-          <div class="sim-metric-s num" id="sim-ham">Ham ${fmtNum(o.ham)} + OBP ${fmtNum(o.obpAdd)}</div>
-        </div>
-        <div class="sim-metric">
-          <div class="sim-metric-l">2026 YÖK Sıra Bandı</div>
-          <div class="sim-metric-v num" id="sim-rank" style="color:var(--sage)">~${o.estRank.toLocaleString("tr-TR")}</div>
-          <div class="sim-metric-s">2026 YÖK Atlas SAY ölçeği</div>
-        </div>
-        <div class="sim-metric">
-          <div class="sim-metric-l">Simüle TYT</div>
-          <div class="sim-metric-v num" id="sim-tyt-tot">${fmtNum(o.tytNet)} / 120</div>
-          <div class="sim-metric-s">Hedef: ${fmtNum(DATA.targets.TYT)}</div>
-        </div>
-        <div class="sim-metric">
-          <div class="sim-metric-l">Simüle AYT</div>
-          <div class="sim-metric-v num" id="sim-ayt-tot">${fmtNum(o.aytNet)} / 80</div>
-          <div class="sim-metric-s">Hedef: ${fmtNum(DATA.targets.AYT)}</div>
-        </div>
-      </div>
-
-      <div id="sim-band-bar" class="sim-band-bar ${o.bandOk ? '' : 'warn'}">
-        <div>
-          <div id="sim-band-title" style="font-size:14px;font-weight:800">${o.bandTitle}</div>
-          <div id="sim-band-sub" style="font-size:12px;color:var(--fg-soft);margin-top:2px">${o.bandSub}</div>
-        </div>
-        <button type="button" class="mini-action" id="sim-apply-tgt-btn" onclick="applySimAsTargets()">🎯 Bu Netleri Hedef Yap</button>
-      </div>
-    </section>
-
-    <section class="grid-2">
-      <div class="card">
-        <div class="section-head" style="margin-bottom:6px">
-          <div>
-            <h3 class="section-title serif">TYT Ders Kaydırıcıları</h3>
-            <p class="section-sub">Her +1 TYT neti ≈ +1,33 Y-SAY puanı</p>
-          </div>
-        </div>
-        ${sliderBlock("tyt", SIM_SPECS.TYT)}
-      </div>
-      <div class="card">
-        <div class="section-head" style="margin-bottom:6px">
-          <div>
-            <h3 class="section-title serif">AYT Sayısal Kaydırıcıları</h3>
-            <p class="section-sub">Her +1 AYT neti ≈ +3,00 Y-SAY puanı (2,25× kaldıraç!)</p>
-          </div>
-        </div>
-        ${sliderBlock("ayt", SIM_SPECS.AYT)}
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title serif">🏛️ 2026 YÖK Atlas Devlet Tıp Tabanları (Canlı Karşılaştırma)</h2>
-          <p class="section-sub">Yalnızca devlet üniversiteleri (genel kontenjan · vakıf/özel hariç) · Kaydırıcıyı oynattıkça anlık güncellenir</p>
-        </div>
-      </div>
-      <div id="sim-yok-list" class="yok-list">${renderYokRowsHtml(o.ySay)}</div>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title serif">⚡ "En Hızlı Net Kazancı" Radarı</h2>
-          <p class="section-sub">2026–27 ortalamaların × puan katsayısı × ${(DATA.flashcards || []).length} yanlış soru havuzun birleştirildi (en yüksek puan getirisi üstte)</p>
-        </div>
-      </div>
-      <div class="grid-2">
-        ${radar.map((r, idx) => `
-          <div class="radar-item">
-            <div class="radar-top">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <span class="tag ${idx < 3 ? 'terra' : 'gold'}">#${idx + 1} Öncelik</span>
-                <span style="font-size:14.5px;font-weight:700">${r.label}</span>
-              </div>
-              <span class="tag sage num">+${fmtNum(r.ptsGain)} puan potansiyel</span>
-            </div>
-            <div class="num" style="font-size:12.5px;color:var(--fg-soft)">
-              Güncel <b>${fmtNum(r.cur)}</b> → Hedef <b>${fmtNum(r.tgt)}</b>
-              <span style="color:var(--terra);font-weight:700;margin-left:6px">(Açık: ${fmtNum(r.gap)} net)</span>
-            </div>
-            ${r.top.length ? `
-              <div style="font-size:11.5px;color:var(--muted)">Yanlış havuzundaki en sıcak konular (${r.total} kart):</div>
-              <div class="radar-topics">
-                ${r.top.map(([topic, cnt]) => `<span class="radar-topic-chip">${escHtml(topic)} (${cnt})</span>`).join("")}
-              </div>
-              <button type="button" class="mini-action" style="width:fit-content;margin-top:2px" onclick="jumpToFcSubject('${escHtml(r.primaryDers)}')">🧠 ${escHtml(r.primaryDers)} Tekrarına Git →</button>
-            ` : `<div style="font-size:11.5px;color:var(--muted)">Bu derste bekleyen yanlış kart yok.</div>`}
-          </div>
-        `).join("")}
-      </div>
-    </section>
-  `;
-}
-
 function render() {
   if (!DATA) return;
   if (state.view === "HUB") renderHub();
@@ -2552,10 +2409,28 @@ function render() {
     renderSeasonBars(state.view);
     renderSubChart(state.view);
     renderSubTable(state.view);
+    renderBranchSection(state.view);
+    renderErrorAnalytics(state.view);
   } else if (state.view === "CARDS") {
-    renderCards();
+    if (typeof renderCards === "function") {
+      renderCards();
+    } else {
+      const vc = document.getElementById("view-cards");
+      if (vc) vc.innerHTML = `<section class="card" style="text-align:center;padding:32px;color:var(--muted)">🧠 Tekrar modülü yükleniyor...</section>`;
+      ensureModule("cards", "./cards.min.js")
+        .then(() => { if (state.view === "CARDS" && typeof renderCards === "function") renderCards(); })
+        .catch(() => { if (vc) vc.innerHTML = `<section class="card" style="text-align:center;padding:24px;color:var(--terra)">Tekrar modülü yüklenemedi. İnternet bağlantını kontrol et.</section>`; });
+    }
   } else if (state.view === "SIM") {
-    renderSim();
+    if (typeof renderSim === "function") {
+      renderSim();
+    } else {
+      const vs = document.getElementById("view-sim");
+      if (vs) vs.innerHTML = `<section class="card" style="text-align:center;padding:32px;color:var(--muted)">🩺 Devlet Tıp Simülatörü yükleniyor...</section>`;
+      ensureModule("sim", "./sim.min.js")
+        .then(() => { if (state.view === "SIM" && typeof renderSim === "function") renderSim(); })
+        .catch(() => { if (vs) vs.innerHTML = `<section class="card" style="text-align:center;padding:24px;color:var(--terra)">Simülatör modülü yüklenemedi. İnternet bağlantını kontrol et.</section>`; });
+    }
   } else if (state.view === "OSYM") {
     renderOsymAndArchive();
   }

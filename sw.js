@@ -1,9 +1,10 @@
-const CACHE_NAME = "yks-pano-v19";
+const CACHE_NAME = "yks-pano-v20";
+const FONT_CACHE = "yks-pano-fonts-v1";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
+  "./styles.min.css",
+  "./app.min.js",
   "./manifest.webmanifest",
   "./data.enc.json",
   "./data.share.enc.json",
@@ -27,7 +28,7 @@ self.addEventListener("message", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== FONT_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -35,6 +36,25 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
+
+  // Google Fonts: persistent cache-first for instant offline typography
+  if (url.origin === "https://fonts.googleapis.com" || url.origin === "https://fonts.gstatic.com") {
+    event.respondWith(
+      caches.open(FONT_CACHE).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((res) => {
+            if (res && (res.status === 200 || res.type === "opaque")) {
+              cache.put(event.request, res.clone());
+            }
+            return res;
+          }).catch(() => cached);
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // Encrypted data & HTML shell: network-first (always fresh when online, cached offline)
@@ -54,7 +74,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static shell assets (styles.css, app.js, icons, manifest): stale-while-revalidate for instant mobile startup
+  // Static shell & lazy-loaded modules (styles.min.css, app/cards/sim.min.js, icons): stale-while-revalidate
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const net = fetch(event.request)
