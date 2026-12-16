@@ -484,10 +484,14 @@ body::before {
 .shell {
   max-width: 1060px;
   margin: 0 auto;
-  padding: 18px 16px calc(92px + env(safe-area-inset-bottom));
+  padding: calc(18px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
 }
 @media (min-width: 768px) {
-  .shell { padding: 28px 28px 48px; }
+  .shell { padding: calc(28px + env(safe-area-inset-top)) 28px 48px; }
+}
+/* iPadOS standalone PWA Liquid Glass top status-bar blur clearance */
+@media (display-mode: standalone) and (min-width: 768px) {
+  .shell { padding-top: max(62px, calc(34px + env(safe-area-inset-top))); }
 }
 
 /* Top Header */
