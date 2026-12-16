@@ -599,23 +599,26 @@
       box-shadow: 0 4px 12px -4px rgba(38, 29, 23, 0.35);
     }
 
-    /* Mobile Bottom Tab Bar */
+    /* Mobile Bottom Floating Capsule Dock (auto-fits 4 or 5 tabs in 1 clean row) */
     .mobile-nav {
       position: fixed;
       left: 12px;
       right: 12px;
       bottom: calc(10px + env(safe-area-inset-bottom));
+      max-width: 440px;
+      margin: 0 auto;
       z-index: 40;
       background: var(--nav-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
       border: 1px solid var(--nav-border);
-      border-radius: 20px;
-      padding: 6px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      box-shadow: 0 14px 36px -8px rgba(10, 10, 10, 0.42);
+      border-radius: 999px;
+      padding: 5px;
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 3px;
+      box-shadow: 0 14px 36px -8px rgba(10, 10, 10, 0.45);
     }
     @media (min-width: 768px) { .mobile-nav { display: none; } }
 
@@ -664,25 +667,33 @@
     }
 
     .mnav-btn {
+      flex: 1 1 0;
+      min-width: 0;
       border: none;
       background: transparent;
-      color: rgba(250, 245, 238, 0.65);
+      color: rgba(250, 245, 238, 0.68);
       font-family: inherit;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
-      padding: 8px 4px;
-      border-radius: 14px;
+      letter-spacing: -0.01em;
+      padding: 7px 2px;
+      border-radius: 999px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      justify-content: center;
+      gap: 2px;
+      white-space: nowrap;
+      overflow: hidden;
       cursor: pointer;
-      transition: all 0.15s;
+      transition: transform 0.12s ease, background 0.18s ease, color 0.18s ease;
     }
-    .mnav-btn svg { width: 18px; height: 18px; }
+    .mnav-btn:active { transform: scale(0.94); }
+    .mnav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
     .mnav-btn[data-active="true"] {
       background: var(--gold);
       color: var(--gold-fg);
+      box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.35);
     }
 
     /* Cards & Grids */
