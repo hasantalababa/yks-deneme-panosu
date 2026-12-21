@@ -770,6 +770,8 @@ body::before {
   color: rgba(241, 245, 249, 0.62);
 }
 .mnav-btn:active { transform: scale(0.95); }
+.mnav-btn:focus { outline: none; }
+.mnav-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .mnav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
 .mnav-btn[data-active="true"],
 .mnav-btn.drag-hover {
