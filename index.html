@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.min.css" />
 </head>
 <body>
@@ -106,100 +106,121 @@
     <!-- Desktop Tabs -->
     <nav class="desktop-nav" aria-label="Bölümler">
       <button class="nav-pill" data-view="HUB" data-active="true" onclick="setView('HUB')">Özet</button>
-      <button class="nav-pill" data-view="TYT" data-active="false" onclick="setView('TYT')" id="dtab-tyt">TYT / MSÜ</button>
-      <button class="nav-pill" data-view="AYT" data-active="false" onclick="setView('AYT')" id="dtab-ayt">AYT Sayısal</button>
+      <button class="nav-pill" data-view="EXAMS" data-active="false" onclick="setView('EXAMS')" id="dtab-exams">Denemeler</button>
       <button class="nav-pill owner-only" data-view="CARDS" data-active="false" onclick="setView('CARDS')" id="dtab-cards">Tekrar</button>
       <button class="nav-pill owner-only" data-view="STUDY" data-active="false" onclick="setView('STUDY')" id="dtab-study">Çalışma</button>
       <button class="nav-pill owner-only" data-view="SIM" data-active="false" onclick="setView('SIM')" id="dtab-sim">Simülatör</button>
-      <button class="nav-pill" data-view="OSYM" data-active="false" onclick="setView('OSYM')">ÖSYM & Arşiv</button>
     </nav>
 
     <!-- View: HUB -->
     <main id="view-hub" class="stack"></main>
 
-    <!-- View: TYT / AYT Charts -->
-    <main id="view-charts" class="stack hidden">
-      <div class="filter-row">
-        <div class="seg-group" id="season-pills">
-          <button class="seg-btn" data-season="ALL" data-active="true" onclick="setSeason('ALL')">Tümü</button>
-          <button class="seg-btn" data-season="2026-27" data-active="false" onclick="setSeason('2026-27')">2026–27</button>
-          <button class="seg-btn" data-season="2025-26" data-active="false" onclick="setSeason('2025-26')">2025–26</button>
-          <button class="seg-btn" data-season="2024-25" data-active="false" onclick="setSeason('2024-25')">2024–25</button>
+    <!-- View: Merged Denemeler (Tümü · TYT · AYT · ÖSYM) -->
+    <main id="view-exams" class="stack hidden">
+      <div class="exams-filter-bar">
+        <div class="seg-group exams-seg" id="exam-filter-pills" role="tablist" aria-label="Deneme filtresi">
+          <button class="seg-btn" data-exf="ALL" data-active="true" onclick="setExamFilter('ALL')">Tümü</button>
+          <button class="seg-btn" data-exf="TYT" data-active="false" onclick="setExamFilter('TYT')">TYT</button>
+          <button class="seg-btn" data-exf="AYT" data-active="false" onclick="setExamFilter('AYT')">AYT</button>
+          <button class="seg-btn" data-exf="OSYM" data-active="false" onclick="setExamFilter('OSYM')">ÖSYM</button>
         </div>
-        <button class="seg-btn" style="background:var(--card);border:1px solid var(--border);color:var(--fg)" id="sort-btn" onclick="toggleSort()">Eskiden Yeniye ↑</button>
+        <span class="exams-filter-hint" id="exams-filter-count"></span>
       </div>
 
-      <section id="kpi-strip" class="grid-4"></section>
-
-      <section class="card">
-        <div class="section-head">
-          <div>
-            <h2 id="timeline-title" class="section-title serif">Zaman Çizgisi</h2>
-            <p class="section-sub">Detayı görmek için grafikteki herhangi bir noktaya dokun</p>
+      <!-- Subview: TYT / AYT Charts & Lists -->
+      <div id="view-charts" class="stack hidden">
+        <div class="filter-row">
+          <div class="seg-group" id="season-pills">
+            <button class="seg-btn" data-season="ALL" data-active="true" onclick="setSeason('ALL')">Tümü</button>
+            <button class="seg-btn" data-season="2026-27" data-active="false" onclick="setSeason('2026-27')">2026–27</button>
+            <button class="seg-btn" data-season="2025-26" data-active="false" onclick="setSeason('2025-26')">2025–26</button>
+            <button class="seg-btn" data-season="2024-25" data-active="false" onclick="setSeason('2024-25')">2024–25</button>
           </div>
-          <div class="legend">
-            <span class="leg-item"><span class="dot" style="background:var(--c2)"></span>2024–25</span>
-            <span class="leg-item"><span class="dot" style="background:var(--c3)"></span>2025–26</span>
-            <span class="leg-item"><span class="dot" style="background:var(--c1)"></span>2026–27</span>
-            <span class="leg-item"><span class="dot-hollow"></span>Özet tablo</span>
+          <button class="seg-btn" style="background:var(--card);border:1px solid var(--border);color:var(--fg)" id="sort-btn" onclick="toggleSort()">Eskiden Yeniye ↑</button>
+        </div>
+
+        <section id="kpi-strip" class="grid-4"></section>
+
+        <section class="card">
+          <div class="section-head">
+            <div>
+              <h2 id="timeline-title" class="section-title serif">Zaman Çizgisi</h2>
+              <p class="section-sub">Noktaya dokun: detay · Grafiğe veya ⤢ butonuna dokun: tam ekran</p>
+            </div>
+            <button type="button" class="mini-action fs-trigger" onclick="openChartFullscreen('timeline')" aria-label="Tam ekran grafik">⤢ Tam Ekran</button>
+          </div>
+          <div class="legend" style="margin-bottom:10px">
+            <span class="leg-item"><span class="dot" style="background:var(--lvl-good)"></span>Yakın (≥%90)</span>
+            <span class="leg-item"><span class="dot" style="background:var(--lvl-mid-bar)"></span>Orta (%75–89)</span>
+            <span class="leg-item"><span class="dot" style="background:var(--lvl-bad)"></span>Uzak (&lt;%75)</span>
             <span class="leg-item"><span class="diamond"></span>Resmî ÖSYM</span>
+            <span class="leg-item"><span class="dot-hollow"></span>Özet tablo</span>
             <span class="leg-item"><span class="dash-line"></span>Hedef</span>
+            <span class="leg-item"><span class="seg-line" style="background:var(--s4)"></span>24–25</span>
+            <span class="leg-item"><span class="seg-line" style="background:var(--s2)"></span>25–26</span>
+            <span class="leg-item"><span class="seg-line" style="background:var(--s1)"></span>26–27</span>
           </div>
-        </div>
-        <div class="chart-scroll"><div id="timeline-svg"></div></div>
-        <div id="inspect-box" class="inspect-bar"></div>
-      </section>
+          <div class="chart-scroll chart-tap-fs" data-fs-kind="timeline"><div id="timeline-svg"></div></div>
+          <div id="inspect-box" class="inspect-bar"></div>
+        </section>
 
-      <section class="grid-2">
-        <div class="card">
+        <section class="grid-2">
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title serif">Sezon Kıyaslaması</h2>
+                <p class="section-sub">2024–25 vs 2026–27 · Çubuk rengi hedefe yakınlığı gösterir</p>
+              </div>
+            </div>
+            <div id="season-bars" class="stack" style="gap:12px"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title serif">Ders Gelişim Eğrileri</h2>
+                <p class="section-sub">Noktaya dokunarak deneme kırılımını gör</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <div id="sub-legend" class="legend"></div>
+                <button type="button" class="mini-action fs-trigger" onclick="openChartFullscreen('sub')" aria-label="Tam ekran ders grafiği">⤢</button>
+              </div>
+            </div>
+            <div class="chart-scroll chart-tap-fs" data-fs-kind="sub"><div id="sub-svg"></div></div>
+            <div id="sub-inspect" class="sub-inspect hidden"></div>
+          </div>
+        </section>
+
+        <section class="card">
           <div class="section-head">
-            <div>
-              <h2 class="section-title serif">Sezon Kıyaslaması</h2>
-              <p class="section-sub">2024–25 vs 2026–27 ders ortalamaları</p>
+            <h2 id="subtable-title" class="section-title serif">Sınav Listesi</h2>
+            <div class="tbl-tools" style="margin-bottom:0">
+              <div class="chip-row" id="subtable-chips">
+                <button type="button" class="chip-btn" data-tfilter="ALL" data-active="true" onclick="setTableFilter('ALL')">Tümü</button>
+                <button type="button" class="chip-btn" data-tfilter="DETAIL" data-active="false" onclick="setTableFilter('DETAIL')">Detaylı</button>
+                <button type="button" class="chip-btn" data-tfilter="OSYM" data-active="false" onclick="setTableFilter('OSYM')">ÖSYM</button>
+                <button type="button" class="chip-btn" id="sub-sort-net" data-active="false" onclick="toggleTableSortByNet()">Net ↓</button>
+              </div>
+              <input id="subtable-search" class="search-box" type="search" placeholder="Yayın, ad, tarih ara..." oninput="state.tableSearch=this.value;renderSubTable(state.view)" />
             </div>
           </div>
-          <div id="season-bars" class="stack" style="gap:12px"></div>
-        </div>
-
-        <div class="card">
-          <div class="section-head">
-            <div>
-              <h2 class="section-title serif">Ders Gelişim Eğrileri</h2>
-              <p class="section-sub">Noktaya dokunarak deneme kırılımını gör</p>
-            </div>
-            <div id="sub-legend" class="legend"></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead id="subtable-head"></thead>
+              <tbody id="subtable-body"></tbody>
+            </table>
           </div>
-          <div class="chart-scroll"><div id="sub-svg"></div></div>
-          <div id="sub-inspect" class="sub-inspect hidden"></div>
-        </div>
-      </section>
+        </section>
 
-      <section class="card">
-        <div class="section-head">
-          <h2 id="subtable-title" class="section-title serif">Sınav Listesi</h2>
-          <div class="tbl-tools" style="margin-bottom:0">
-            <div class="chip-row" id="subtable-chips">
-              <button type="button" class="chip-btn" data-tfilter="ALL" data-active="true" onclick="setTableFilter('ALL')">Tümü</button>
-              <button type="button" class="chip-btn" data-tfilter="DETAIL" data-active="false" onclick="setTableFilter('DETAIL')">Detaylı</button>
-              <button type="button" class="chip-btn" data-tfilter="OSYM" data-active="false" onclick="setTableFilter('OSYM')">ÖSYM</button>
-              <button type="button" class="chip-btn" id="sub-sort-net" data-active="false" onclick="toggleTableSortByNet()">Net ↓</button>
-            </div>
-            <input id="subtable-search" class="search-box" type="search" placeholder="Yayın, ad, tarih ara..." oninput="state.tableSearch=this.value;renderSubTable(state.view)" />
-          </div>
-        </div>
-        <div class="tbl-wrap">
-          <table>
-            <thead id="subtable-head"></thead>
-            <tbody id="subtable-body"></tbody>
-          </table>
-        </div>
-      </section>
+        <!-- Owner-Only Feature #2: Branch Exam Tracker (Strictly Separate from General Timelines) -->
+        <section id="branch-section" class="card owner-only"></section>
 
-      <!-- Owner-Only Feature #2: Branch Exam Tracker (Strictly Separate from General Timelines) -->
-      <section id="branch-section" class="card owner-only"></section>
+        <!-- Owner-Only Feature #5: Error Tag Mini Analytics -->
+        <section id="error-analytics-section" class="card owner-only"></section>
+      </div>
 
-      <!-- Owner-Only Feature #5: Error Tag Mini Analytics -->
-      <section id="error-analytics-section" class="card owner-only"></section>
+      <!-- Subview: Tümü Overview & Resmî ÖSYM + Archive -->
+      <div id="view-osym" class="stack hidden"></div>
     </main>
 
     <!-- View: Flashcards (Owner-Only Wrong-Question Spaced Review) -->
@@ -211,37 +232,26 @@
     <!-- View: Study Hub — Focus Timer, 8-Week Heatmap & Curriculum (Owner-Only) -->
     <main id="view-study" class="stack hidden"></main>
 
-    <!-- View: OSYM & Archive -->
-    <main id="view-osym" class="stack hidden"></main>
-
     <div class="footer-note">✦ YKS Üssü · <span id="footer-updated">—</span></div>
   </div>
 
   <!-- Clean A4 Print / PDF Report Container -->
   <div id="print-report" class="print-only" aria-hidden="true"></div>
 
-  <!-- Mobile Bottom Navigation (Draggable Sliding Capsule: Tekrar · TYT · Özet · AYT · ÖSYM) -->
+  <!-- Mobile Bottom Navigation (3 Tabs, Draggable Sliding Capsule: Tekrar · Özet · Denemeler) -->
   <nav id="mobile-nav" class="mobile-nav hidden" aria-label="Alt menü">
     <div id="mnav-indicator" class="mnav-indicator" aria-hidden="true"></div>
     <button class="mnav-btn owner-only" data-view="CARDS" data-active="false" onclick="setView('CARDS')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 20h10"/><path d="M9 10h6"/><path d="M9 14h4"/></svg>
       <span>Tekrar</span>
     </button>
-    <button class="mnav-btn" data-view="TYT" data-active="false" onclick="setView('TYT')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-6"/></svg>
-      <span>TYT</span>
-    </button>
     <button class="mnav-btn" data-view="HUB" data-active="true" onclick="setView('HUB')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
       <span>Özet</span>
     </button>
-    <button class="mnav-btn" data-view="AYT" data-active="false" onclick="setView('AYT')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
-      <span>AYT</span>
-    </button>
-    <button class="mnav-btn" data-view="OSYM" data-active="false" onclick="setView('OSYM')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-      <span>ÖSYM</span>
+    <button class="mnav-btn" data-view="EXAMS" data-active="false" onclick="setView('EXAMS')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-6"/></svg>
+      <span>Denemeler</span>
     </button>
   </nav>
 
@@ -364,6 +374,25 @@
         <span id="target-status" class="quick-status" style="text-align:left"></span>
         <button type="button" class="mini-action" onclick="resetTargets()">Varsayılana Dön</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Rotatable Chart Viewer -->
+  <div id="chart-fs" class="chart-fs hidden" role="dialog" aria-modal="true" aria-labelledby="chart-fs-title">
+    <div class="chart-fs-inner">
+      <div class="chart-fs-bar">
+        <div style="min-width:0">
+          <div id="chart-fs-title" class="chart-fs-title serif">Grafik</div>
+          <div id="chart-fs-sub" class="chart-fs-sub">Noktaya dokunarak detayı gör · Yatay çevirip büyütebilirsin</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <button type="button" class="mini-action" id="chart-fs-rotate-btn" onclick="toggleChartFsRotate()">⟳ Yatay Çevir</button>
+          <button type="button" class="icon-btn" style="width:34px;height:34px" onclick="closeChartFullscreen()" aria-label="Kapat">✕</button>
+        </div>
+      </div>
+      <div id="chart-fs-legend" class="legend chart-fs-legend"></div>
+      <div class="chart-fs-stage" id="chart-fs-stage"></div>
+      <div id="chart-fs-info" class="chart-fs-info hidden"></div>
     </div>
   </div>
 

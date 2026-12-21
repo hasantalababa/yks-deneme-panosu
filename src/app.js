@@ -22,11 +22,38 @@ let lastSubSig = "";
 function resetChartMemo() { lastTimelineSig = ""; lastSubSig = ""; }
 function tapHaptic(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (_) {} }
 let state = {
-  view: "HUB", season: "ALL", asc: true, selectedId: null, subSelectedId: null,
+  view: "HUB", lastExamView: "ALL", season: "ALL", asc: true, selectedId: null, subSelectedId: null,
   search: "", tableSearch: "", tableFilter: "ALL", tableSortNet: false,
   archiveFilter: "ALL", archiveSortNet: false, branchFilter: "ALL",
   fcSubject: "ALL", fcOnlyPending: true, fcSearch: "", fcIndex: 0, fcRevealed: false, fcOrder: null
 };
+
+function isExamView(v) {
+  return v === "ALL" || v === "TYT" || v === "AYT" || v === "OSYM";
+}
+
+function getTargetLevel(val, target) {
+  if (val === null || val === undefined || Number.isNaN(val) || !target || target <= 0) {
+    return { key: "neutral", color: "var(--muted)", soft: "var(--surface)", bar: "var(--muted)", label: "—", pct: 0 };
+  }
+  const ratio = val / target;
+  const pct = Math.max(0, Math.round(ratio * 100));
+  if (ratio >= 0.90) {
+    return { key: "good", color: "var(--lvl-good)", soft: "var(--lvl-good-soft)", bar: "var(--lvl-good)", label: "Hedefe yakın", pct };
+  }
+  if (ratio >= 0.75) {
+    return { key: "mid", color: "var(--lvl-mid)", soft: "var(--lvl-mid-soft)", bar: "var(--lvl-mid-bar)", label: "Orta mesafe", pct };
+  }
+  return { key: "bad", color: "var(--lvl-bad)", soft: "var(--lvl-bad-soft)", bar: "var(--lvl-bad)", label: "Hedefe uzak", pct };
+}
+
+function getOfficialBadgeLabel(d) {
+  const txt = `${d?.ad || ""} ${d?.yayin || ""}`;
+  if (/msü/i.test(txt)) return "MSÜ";
+  if (/kpss/i.test(txt)) return "KPSS";
+  if (/dhbt/i.test(txt)) return "DHBT";
+  return "YKS";
+}
 
 function syncNetworkBadge() {
   const online = navigator.onLine !== false;
@@ -560,12 +587,11 @@ function bootDashboard() {
   syncNetworkBadge();
   applyRoleUI();
   initDraggableMobileNav();
+  initChartTapFullscreen();
 
-  const tytCount = DATA.exams.filter(e => e.tur === "TYT").length;
-  const aytCount = DATA.exams.filter(e => e.tur === "AYT").length;
+  const dExams = document.getElementById("dtab-exams");
+  if (dExams) dExams.textContent = `Denemeler (${DATA.exams.length})`;
   const cardCount = (DATA.flashcards || []).length;
-  document.getElementById("dtab-tyt").textContent = `TYT / MSÜ (${tytCount})`;
-  document.getElementById("dtab-ayt").textContent = `AYT Sayısal (${aytCount})`;
   const dCards = document.getElementById("dtab-cards");
   if (dCards) dCards.textContent = cardCount ? `Tekrar (${cardCount})` : "Tekrar";
   document.getElementById("footer-updated").textContent = `Güncelleme: ${DATA.updated_at} · ${DATA.exams.length} kayıt`;
@@ -573,35 +599,68 @@ function bootDashboard() {
   requestAnimationFrame(() => syncMobileNavIndicator(true));
 }
 
+function updateExamsFilterBar(v) {
+  document.querySelectorAll("#exam-filter-pills [data-exf]").forEach(el => {
+    el.dataset.active = String(el.dataset.exf === v);
+  });
+  const hint = document.getElementById("exams-filter-count");
+  if (!hint || !DATA) return;
+  if (v === "ALL") hint.textContent = `${DATA.exams.length} deneme · tüm kayıtlar`;
+  else if (v === "TYT") hint.textContent = `${DATA.exams.filter(e => e.tur === "TYT").length} TYT / MSÜ`;
+  else if (v === "AYT") hint.textContent = `${DATA.exams.filter(e => e.tur === "AYT").length} AYT Sayısal`;
+  else if (v === "OSYM") {
+    const yksN = (DATA.osym_official || []).filter(o => o.group === "YKS").length;
+    const kpssN = isOwner() ? (DATA.osym_official || []).filter(o => o.group === "KPSS_DHBT").length : 0;
+    hint.textContent = kpssN ? `${yksN} YKS/MSÜ · ${kpssN} KPSS/DHBT` : `${yksN} Resmî YKS/MSÜ`;
+  }
+}
+
+function setExamFilter(f) {
+  if (!isExamView(f)) f = "ALL";
+  state.archiveFilter = f === "OSYM" ? "OSYM" : "ALL";
+  setView(f);
+}
+
 function setView(v) {
+  if (v === "EXAMS") v = state.lastExamView || "ALL";
   if ((v === "CARDS" || v === "SIM" || v === "STUDY") && !isOwner()) v = "HUB";
   const changed = state.view !== v;
   state.view = v;
+  if (isExamView(v)) state.lastExamView = v;
   state.selectedId = null;
   state.subSelectedId = null;
   state.branchFilter = "ALL";
   if (changed) tapHaptic(8);
   document.querySelectorAll("[data-view]").forEach(el => {
-    el.dataset.active = (el.dataset.view === v);
+    const isAct = el.dataset.view === v || (el.dataset.view === "EXAMS" && isExamView(v));
+    el.dataset.active = String(isAct);
   });
-  const map = {
-    HUB: document.getElementById("view-hub"),
-    TYT: document.getElementById("view-charts"),
-    AYT: document.getElementById("view-charts"),
-    CARDS: document.getElementById("view-cards"),
-    SIM: document.getElementById("view-sim"),
-    STUDY: document.getElementById("view-study"),
-    OSYM: document.getElementById("view-osym")
-  };
-  const activeEl = map[v];
-  [map.HUB, map.TYT, map.CARDS, map.SIM, map.STUDY, map.OSYM].forEach(el => {
+
+  const vHub = document.getElementById("view-hub");
+  const vExams = document.getElementById("view-exams");
+  const vCharts = document.getElementById("view-charts");
+  const vOsym = document.getElementById("view-osym");
+  const vCards = document.getElementById("view-cards");
+  const vSim = document.getElementById("view-sim");
+  const vStudy = document.getElementById("view-study");
+
+  const topActive = v === "HUB" ? vHub : (isExamView(v) ? vExams : (v === "CARDS" ? vCards : (v === "STUDY" ? vStudy : vSim)));
+  [vHub, vExams, vCards, vSim, vStudy].forEach(el => {
     if (!el) return;
-    el.classList.toggle("hidden", el !== activeEl);
+    el.classList.toggle("hidden", el !== topActive);
     el.classList.remove("view-enter");
   });
-  if (activeEl) {
-    void activeEl.offsetWidth;
-    activeEl.classList.add("view-enter");
+
+  if (isExamView(v)) {
+    const showCharts = (v === "TYT" || v === "AYT");
+    if (vCharts) vCharts.classList.toggle("hidden", !showCharts);
+    if (vOsym) vOsym.classList.toggle("hidden", showCharts);
+    updateExamsFilterBar(v);
+  }
+
+  if (topActive) {
+    void topActive.offsetWidth;
+    topActive.classList.add("view-enter");
   }
   render();
   requestAnimationFrame(() => syncMobileNavIndicator(false));
@@ -653,52 +712,53 @@ const TYT_SEASON_START = new Date("2026-09-01T00:00:00+03:00");
 let spiritCat = "ALL";
 let spiritOffset = 0;
 
+// All Arabic texts verified verbatim against api.alquran.cloud (quran-simple / Tanzil) and Sahih hadith collections (Bukhari, Muslim, Tirmidhi, Abu Dawud, Ibn Majah)
 const SAHIH_MOTIVATION = [
   // 1. İlim & Gayret
-  { cat: "İlim", type: "Ayet-i Kerîme", text: "«Rabbim! İlmimi artır.»", source: "Kur'an-ı Kerim · Tâhâ, 20/114" },
-  { cat: "İlim", type: "Ayet-i Kerîme", text: "«De ki: Hiç bilenlerle bilmeyenler bir olur mu? Ancak akıl sahipleri öğüt alır.»", source: "Kur'an-ı Kerim · Zümer, 39/9" },
-  { cat: "İlim", type: "Ayet-i Kerîme", text: "«Bilsin ki insan için kendi çalışmasından başka bir şey yoktur. Ve çalışması da ileride görülecektir.»", source: "Kur'an-ı Kerim · Necm, 53/39–40" },
-  { cat: "İlim", type: "Sahih Hadis", text: "«Kim ilim elde etmek için bir yola girerse, Allah ona cennete giden yolu kolaylaştırır.»", source: "Sahîh-i Müslim, Zikir 38" },
-  { cat: "İlim", type: "Sahih Hadis", text: "«Allah'ım! Senden faydalı ilim, temiz rızık ve kabul olunmuş amel isterim.»", source: "İbn Mâce, İkâmet 32 (Sahih)" },
-  { cat: "İlim", type: "Sahih Hadis", text: "«Allah kimin hakkında hayır dilerse ona dinde derin anlayış (fıkıh) verir.»", source: "Sahîh-i Buhârî, İlim 10 · Müslim, İmâre 175" },
-  { cat: "İlim", type: "Ayet-i Kerîme", text: "«Allah, içinizden iman edenlerin ve kendilerine ilim verilenlerin derecelerini yükseltir.»", source: "Kur'an-ı Kerim · Mücâdele, 58/11" },
-  { cat: "İlim", type: "Sahih Hadis", text: "«Allah'ım! Bana öğrettiklerinle beni faydalandır, bana fayda verecek ilmi öğret ve ilmimi artır.»", source: "Tirmizî, Deavât 128 (Sahih)" },
+  { cat: "İlim", type: "Ayet-i Kerîme", ar: "رَبِّ زِدْنِي عِلْمًا", text: "«Rabbim! İlmimi artır.»", source: "Kur'an-ı Kerim · Tâhâ, 20/114" },
+  { cat: "İlim", type: "Ayet-i Kerîme", ar: "قُلْ هَلْ يَسْتَوِي الَّذِينَ يَعْلَمُونَ وَالَّذِينَ لَا يَعْلَمُونَ ۗ إِنَّمَا يَتَذَكَّرُ أُولُو الْأَلْبَابِ", text: "«De ki: Hiç bilenlerle bilmeyenler bir olur mu? Ancak akıl sahipleri öğüt alır.»", source: "Kur'an-ı Kerim · Zümer, 39/9" },
+  { cat: "İlim", type: "Ayet-i Kerîme", ar: "وَأَنْ لَيْسَ لِلْإِنْسَانِ إِلَّا مَا سَعَىٰ ۝ وَأَنَّ سَعْيَهُ سَوْفَ يُرَىٰ", text: "«Bilsin ki insan için kendi çalışmasından başka bir şey yoktur. Ve çalışması da ileride görülecektir.»", source: "Kur'an-ı Kerim · Necm, 53/39–40" },
+  { cat: "İlim", type: "Sahih Hadis", ar: "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ", text: "«Kim ilim elde etmek için bir yola girerse, Allah ona cennete giden yolu kolaylaştırır.»", source: "Sahîh-i Müslim, Zikir 38 (2699)" },
+  { cat: "İlim", type: "Sahih Hadis", ar: "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلاً مُتَقَبَّلاً", text: "«Allah'ım! Senden faydalı ilim, temiz rızık ve kabul olunmuş amel isterim.»", source: "İbn Mâce, İkâmet 32 (925 · Sahih)" },
+  { cat: "İlim", type: "Sahih Hadis", ar: "مَنْ يُرِدِ اللَّهُ بِهِ خَيْرًا يُفَقِّهْهُ فِي الدِّينِ", text: "«Allah kimin hakkında hayır dilerse ona dinde derin anlayış (fıkıh) verir.»", source: "Sahîh-i Buhârî, İlim 10 (71) · Müslim, İmâre 175" },
+  { cat: "İlim", type: "Ayet-i Kerîme", ar: "يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنْكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ", text: "«Allah, içinizden iman edenlerin ve kendilerine ilim verilenlerin derecelerini yükseltir.»", source: "Kur'an-ı Kerim · Mücâdele, 58/11" },
+  { cat: "İlim", type: "Sahih Hadis", ar: "اللَّهُمَّ انْفَعْنِي بِمَا عَلَّمْتَنِي وَعَلِّمْنِي مَا يَنْفَعُنِي وَزِدْنِي عِلْمًا", text: "«Allah'ım! Bana öğrettiklerinle beni faydalandır, bana fayda verecek ilmi öğret ve ilmimi artır.»", source: "Tirmizî, Deavât 128 (3599 · Sahih)" },
 
   // 2. Aile, Anne-Baba & Evlat Duaları
-  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbimiz! Bize eşlerimizden ve nesillerimizden göz aydınlığı lütfet; bizi takvâ sahiplerine önder eyle.»", source: "Kur'an-ı Kerim · Furkân, 25/74" },
-  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Küçüklüğümde beni merhametle yetiştirdikleri gibi, sen de anne ve babama merhamet et.»", source: "Kur'an-ı Kerim · İsrâ, 17/24" },
-  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Beni ve soyumdan gelecekleri namazı dosdoğru kılanlardan eyle. Rabbimiz, duamı kabul buyur! Rabbimiz, hesap günü beni, anne-babamı ve tüm müminleri bağışla.»", source: "Kur'an-ı Kerim · İbrâhim, 14/40–41" },
-  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Bana ve anne-babama verdiğin nimete şükretmemi, hoşnut olacağın salih amel işlememi nasip et; soyumu da benim için ıslah eyle.»", source: "Kur'an-ı Kerim · Ahkâf, 46/15" },
-  { cat: "Aile & Dua", type: "Ayet-i Kerîme", text: "«Rabbim! Bana katından temiz bir nesil bağışla. Şüphesiz sen duayı hakkıyla işitensin.»", source: "Kur'an-ı Kerim · Âl-i İmrân, 3/38" },
-  { cat: "Aile & Dua", type: "Sahih Hadis", text: "«İnsan öldüğünde üç şey dışında amel defteri kapanır: kesintisiz sadaka (sadaka-i câriye), kendisinden faydalanılan ilim ve kendisine dua eden salih evlat.»", source: "Sahîh-i Müslim, Vasiyyet 14" },
-  { cat: "Aile & Dua", type: "Sahih Hadis", text: "«Sizin en hayırlınız, ailesine karşı en hayırlı olanınızdır.»", source: "Tirmizî, Menâkıb 63 (Sahih)" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", ar: "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا", text: "«Rabbimiz! Bize eşlerimizden ve nesillerimizden göz aydınlığı lütfet; bizi takvâ sahiplerine önder eyle.»", source: "Kur'an-ı Kerim · Furkân, 25/74" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", ar: "رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا", text: "«Rabbim! Küçüklüğümde beni merhametle yetiştirdikleri gibi, sen de anne ve babama merhamet et.»", source: "Kur'an-ı Kerim · İsrâ, 17/24" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", ar: "رَبِّ اجْعَلْنِي مُقِيمَ الصَّلَاةِ وَمِنْ ذُرِّيَّتِي ۚ رَبَّنَا وَتَقَبَّلْ دُعَاءِ ۝ رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ", text: "«Rabbim! Beni ve soyumdan gelecekleri namazı dosdoğru kılanlardan eyle. Rabbimiz, duamı kabul buyur! Rabbimiz, hesap günü beni, anne-babamı ve tüm müminleri bağışla.»", source: "Kur'an-ı Kerim · İbrâhim, 14/40–41" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", ar: "رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ وَأَصْلِحْ لِي فِي ذُرِّيَّتِي", text: "«Rabbim! Bana ve anne-babama verdiğin nimete şükretmemi, hoşnut olacağın salih amel işlememi nasip et; soyumu da benim için ıslah eyle.»", source: "Kur'an-ı Kerim · Ahkâf, 46/15" },
+  { cat: "Aile & Dua", type: "Ayet-i Kerîme", ar: "رَبِّ هَبْ لِي مِنْ لَدُنْكَ ذُرِّيَّةً طَيِّبَةً ۖ إِنَّكَ سَمِيعُ الدُّعَاءِ", text: "«Rabbim! Bana katından temiz bir nesil bağışla. Şüphesiz sen duayı hakkıyla işitensin.»", source: "Kur'an-ı Kerim · Âl-i İmrân, 3/38" },
+  { cat: "Aile & Dua", type: "Sahih Hadis", ar: "إِذَا مَاتَ الإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلاَّ مِنْ ثَلاَثَةٍ إِلاَّ مِنْ صَدَقَةٍ جَارِيَةٍ أَوْ عِلْمٍ يُنْتَفَعُ بِهِ أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ", text: "«İnsan öldüğünde üç şey dışında amel defteri kapanır: kesintisiz sadaka (sadaka-i câriye), kendisinden faydalanılan ilim ve kendisine dua eden salih evlat.»", source: "Sahîh-i Müslim, Vasiyyet 14 (1631)" },
+  { cat: "Aile & Dua", type: "Sahih Hadis", ar: "خَيْرُكُمْ خَيْرُكُمْ لأَهْلِهِ", text: "«Sizin en hayırlınız, ailesine karşı en hayırlı olanınızdır.»", source: "Tirmizî, Menâkıb 63 (3895 · Sahih)" },
 
   // 3. Şifa Niyeti & İnsanlığa Fayda (Tıp)
-  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", text: "«Kim bir canı kurtarırsa, bütün insanları kurtarmış gibi olur.»", source: "Kur'an-ı Kerim · Mâide, 5/32" },
-  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", text: "«Hastalandığım zaman bana şifa veren O'dur.»", source: "Kur'an-ı Kerim · Şuarâ, 26/80" },
-  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Allah indirdiği her derdin mutlaka devasını da indirmiştir.»", source: "Sahîh-i Buhârî, Tıb 1" },
-  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Kim bir müminin dünya sıkıntılarından birini giderirse, Allah da onun kıyamet günü sıkıntılarından birini giderir. Kul kardeşinin yardımında olduğu sürece Allah da o kulun yardımcısıdır.»", source: "Sahîh-i Müslim, Zikir 38" },
-  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Merhamet edenlere Rahmân da merhamet eder. Siz yeryüzündekilere merhamet edin ki göktekiler de size merhamet etsin.»", source: "Ebû Dâvûd, Edeb 58 · Tirmizî, Birr 16 (Sahih)" },
-  { cat: "Şifa & Fayda", type: "Sahih Hadis", text: "«Ey insanların Rabbi! Sıkıntıyı gider, şifa ver; şifa veren ancak sensin. Senin şifandan başka şifa yoktur; geride hiçbir hastalık bırakmayan bir şifa ihsan eyle.»", source: "Sahîh-i Buhârî, Merdâ 20 · Müslim, Selâm 46" },
-  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", text: "«Biz Kur'an'dan, iman edenler için şifa ve rahmet olan şeyler indiriyoruz.»", source: "Kur'an-ı Kerim · İsrâ, 17/82" },
+  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", ar: "وَمَنْ أَحْيَاهَا فَكَأَنَّمَا أَحْيَا النَّاسَ جَمِيعًا", text: "«Kim bir canı kurtarırsa, bütün insanları kurtarmış gibi olur.»", source: "Kur'an-ı Kerim · Mâide, 5/32" },
+  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", ar: "وَإِذَا مَرِضْتُ فَهُوَ يَشْفِينِ", text: "«Hastalandığım zaman bana şifa veren O'dur.»", source: "Kur'an-ı Kerim · Şuarâ, 26/80" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", ar: "مَا أَنْزَلَ اللَّهُ دَاءً إِلاَّ أَنْزَلَ لَهُ شِفَاءً", text: "«Allah indirdiği her derdin mutlaka devasını da indirmiştir.»", source: "Sahîh-i Buhârî, Tıb 1 (5678)" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", ar: "مَنْ نَفَّسَ عَنْ مُؤْمِنٍ كُرْبَةً مِنْ كُرَبِ الدُّنْيَا نَفَّسَ اللَّهُ عَنْهُ كُرْبَةً مِنْ كُرَبِ يَوْمِ الْقِيَامَةِ ... وَاللَّهُ فِي عَوْنِ الْعَبْدِ مَا كَانَ الْعَبْدُ فِي عَوْنِ أَخِيهِ", text: "«Kim bir müminin dünya sıkıntılarından birini giderirse, Allah da onun kıyamet günü sıkıntılarından birini giderir. Kul kardeşinin yardımında olduğu sürece Allah da o kulun yardımcısıdır.»", source: "Sahîh-i Müslim, Zikir 38 (2699)" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", ar: "الرَّاحِمُونَ يَرْحَمُهُمُ الرَّحْمَنُ ارْحَمُوا مَنْ فِي الأَرْضِ يَرْحَمْكُمْ مَنْ فِي السَّمَاءِ", text: "«Merhamet edenlere Rahmân da merhamet eder. Siz yeryüzündekilere merhamet edin ki göktekiler de size merhamet etsin.»", source: "Tirmizî, Birr 16 (1924) · Ebû Dâvûd, Edeb 58 (Sahih)" },
+  { cat: "Şifa & Fayda", type: "Sahih Hadis", ar: "أَذْهِبِ الْبَاسَ رَبَّ النَّاسِ، اشْفِ وَأَنْتَ الشَّافِي لاَ شِفَاءَ إِلاَّ شِفَاؤُكَ، شِفَاءً لاَ يُغَادِرُ سَقَمًا", text: "«Ey insanların Rabbi! Sıkıntıyı gider, şifa ver; şifa veren ancak sensin. Senin şifandan başka şifa yoktur; geride hiçbir hastalık bırakmayan bir şifa ihsan eyle.»", source: "Sahîh-i Buhârî, Merdâ 20 (5675) · Müslim, Selâm 46 (2191)" },
+  { cat: "Şifa & Fayda", type: "Ayet-i Kerîme", ar: "وَنُنَزِّلُ مِنَ الْقُرْآنِ مَا هُوَ شِفَاءٌ وَرَحْمَةٌ لِلْمُؤْمِنِينَ", text: "«Biz Kur'an'dan, iman edenler için şifa ve rahmet olan şeyler indiriyoruz.»", source: "Kur'an-ı Kerim · İsrâ, 17/82" },
 
   // 4. Sabır, Tevekkül & Sekînet
-  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Şüphesiz zorlukla beraber bir kolaylık vardır. Gerçekten zorlukla beraber bir kolaylık vardır.»", source: "Kur'an-ı Kerim · İnşirâh, 94/5–6" },
-  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Allah hiçbir kimseyi gücünün yetmeyeceği bir şeyle yükümlü tutmaz.»", source: "Kur'an-ı Kerim · Bakara, 2/286" },
-  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Bilesiniz ki kalpler ancak Allah'ı anmakla huzur bulur.»", source: "Kur'an-ı Kerim · Ra'd, 13/28" },
-  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Kim Allah'a tevekkül ederse, O kendisine yeter.»", source: "Kur'an-ı Kerim · Talâk, 65/3" },
-  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Bir işe karar verdiğin zaman artık Allah'a dayanıp güven; çünkü Allah kendisine tevekkül edenleri sever.»", source: "Kur'an-ı Kerim · Âl-i İmrân, 3/159" },
-  { cat: "Sabır", type: "Ayet-i Kerîme", text: "«Ey iman edenler! Sabır ve namazla yardım dileyin. Şüphesiz Allah sabredenlerle beraberdir.»", source: "Kur'an-ı Kerim · Bakara, 2/153" },
-  { cat: "Sabır", type: "Sahih Hadis", text: "«Müminin hâli ne hoştur! Her işi kendisi için hayırdır: Bolluğa kavuşursa şükreder hayır olur, darlığa düşerse sabreder yine hayır olur.»", source: "Sahîh-i Müslim, Zühd 64" },
-  { cat: "Sabır", type: "Sahih Hadis", text: "«Sana fayda verecek şeye gayret göster, Allah'tan yardım dile ve acizliğe düşme.»", source: "Sahîh-i Müslim, Kader 34" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", ar: "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا ۝ إِنَّ مَعَ الْعُسْرِ يُسْرًا", text: "«Şüphesiz zorlukla beraber bir kolaylık vardır. Gerçekten zorlukla beraber bir kolaylık vardır.»", source: "Kur'an-ı Kerim · İnşirâh, 94/5–6" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", ar: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", text: "«Allah hiçbir kimseyi gücünün yetmeyeceği bir şeyle yükümlü tutmaz.»", source: "Kur'an-ı Kerim · Bakara, 2/286" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", ar: "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", text: "«Bilesiniz ki kalpler ancak Allah'ı anmakla huzur bulur.»", source: "Kur'an-ı Kerim · Ra'd, 13/28" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", ar: "وَمَنْ يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ", text: "«Kim Allah'a tevekkül ederse, O kendisine yeter.»", source: "Kur'an-ı Kerim · Talâk, 65/3" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", ar: "فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ ۚ إِنَّ اللَّهَ يُحِبُّ الْمُتَوَكِّلِينَ", text: "«Bir işe karar verdiğin zaman artık Allah'a dayanıp güven; çünkü Allah kendisine tevekkül edenleri sever.»", source: "Kur'an-ı Kerim · Âl-i İmrân, 3/159" },
+  { cat: "Sabır", type: "Ayet-i Kerîme", ar: "يَا أَيُّهَا الَّذِينَ آمَنُوا اسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ ۚ إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", text: "«Ey iman edenler! Sabır ve namazla yardım dileyin. Şüphesiz Allah sabredenlerle beraberdir.»", source: "Kur'an-ı Kerim · Bakara, 2/153" },
+  { cat: "Sabır", type: "Sahih Hadis", ar: "عَجَبًا لأَمْرِ الْمُؤْمِنِ إِنَّ أَمْرَهُ كُلَّهُ خَيْرٌ وَلَيْسَ ذَاكَ لأَحَدٍ إِلاَّ لِلْمُؤْمِنِ إِنْ أَصَابَتْهُ سَرَّاءُ شَكَرَ فَكَانَ خَيْرًا لَهُ وَإِنْ أَصَابَتْهُ ضَرَّاءُ صَبَرَ فَكَانَ خَيْرًا لَهُ", text: "«Müminin hâli ne hoştur! Her işi kendisi için hayırdır: Bolluğa kavuşursa şükreder hayır olur, darlığa düşerse sabreder yine hayır olur.»", source: "Sahîh-i Müslim, Zühd 64 (2999)" },
+  { cat: "Sabır", type: "Sahih Hadis", ar: "احْرِصْ عَلَى مَا يَنْفَعُكَ وَاسْتَعِنْ بِاللَّهِ وَلاَ تَعْجِزْ", text: "«Sana fayda verecek şeye gayret göster, Allah'tan yardım dile ve acizliğe düşme.»", source: "Sahîh-i Müslim, Kader 34 (2664)" },
 
   // 5. Vakit Bereketi & İstikrar
-  { cat: "Vakit", type: "Sahih Hadis", text: "«Allah'a en sevimli amel, az da olsa devamlı yapılandır.»", source: "Sahîh-i Buhârî, Rikâk 18 · Müslim, Müsâfirîn 218" },
-  { cat: "Vakit", type: "Sahih Hadis", text: "«İki nimet vardır ki insanların çoğu bunlar hususunda aldanmıştır: sağlık ve boş vakit.»", source: "Sahîh-i Buhârî, Rikâk 1" },
-  { cat: "Vakit", type: "Sahih Hadis", text: "«Ameller ancak niyetlere göredir; herkese niyet ettiği şeyin karşılığı vardır.»", source: "Sahîh-i Buhârî, Bed'ü'l-Vahy 1 · Müslim, İmâre 155" },
-  { cat: "Vakit", type: "Ayet-i Kerîme", text: "«Bizim uğrumuzda cihad (gayret) edenlere gelince, elbette onlara yollarımızı gösteririz.»", source: "Kur'an-ı Kerim · Ankebût, 29/69" },
-  { cat: "Vakit", type: "Ayet-i Kerîme", text: "«Rabbim! Gireceğim yere doğrulukla girmemi, çıkacağım yerden doğrulukla çıkmamı sağla ve bana katından yardımcı bir güç ver.»", source: "Kur'an-ı Kerim · İsrâ, 17/80" },
-  { cat: "Vakit", type: "Ayet-i Kerîme", text: "«Asra yemin olsun ki insan gerçekten ziyandadır. Ancak iman edip salih amel işleyenler, birbirlerine hakkı ve sabrı tavsiye edenler müstesna.»", source: "Kur'an-ı Kerim · Asr, 103/1–3" }
+  { cat: "Vakit", type: "Sahih Hadis", ar: "أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ تَعَالَى أَدْوَمُهَا وَإِنْ قَلَّ", text: "«Allah'a en sevimli amel, az da olsa devamlı yapılandır.»", source: "Sahîh-i Buhârî, Rikâk 18 (6464) · Müslim, Müsâfirîn 218 (783)" },
+  { cat: "Vakit", type: "Sahih Hadis", ar: "نِعْمَتَانِ مَغْبُونٌ فِيهِمَا كَثِيرٌ مِنَ النَّاسِ، الصِّحَّةُ وَالْفَرَاغُ", text: "«İki nimet vardır ki insanların çoğu bunlar hususunda aldanmıştır: sağlık ve boş vakit.»", source: "Sahîh-i Buhârî, Rikâk 1 (6412)" },
+  { cat: "Vakit", type: "Sahih Hadis", ar: "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى", text: "«Ameller ancak niyetlere göredir; herkese niyet ettiği şeyin karşılığı vardır.»", source: "Sahîh-i Buhârî, Bed'ü'l-Vahy 1 (1) · Müslim, İmâre 155" },
+  { cat: "Vakit", type: "Ayet-i Kerîme", ar: "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا", text: "«Bizim uğrumuzda cihad (gayret) edenlere gelince, elbette onlara yollarımızı gösteririz.»", source: "Kur'an-ı Kerim · Ankebût, 29/69" },
+  { cat: "Vakit", type: "Ayet-i Kerîme", ar: "رَبِّ أَدْخِلْنِي مُدْخَلَ صِدْقٍ وَأَخْرِجْنِي مُخْرَجَ صِدْقٍ وَاجْعَلْ لِي مِنْ لَدُنْكَ سُلْطَانًا نَصِيرًا", text: "«Rabbim! Gireceğim yere doğrulukla girmemi, çıkacağım yerden doğrulukla çıkmamı sağla ve bana katından yardımcı bir güç ver.»", source: "Kur'an-ı Kerim · İsrâ, 17/80" },
+  { cat: "Vakit", type: "Ayet-i Kerîme", ar: "وَالْعَصْرِ ۝ إِنَّ الْإِنْسَانَ لَفِي خُسْرٍ ۝ إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ", text: "«Asra yemin olsun ki insan gerçekten ziyandadır. Ancak iman edip salih amel işleyenler, birbirlerine hakkı ve sabrı tavsiye edenler müstesna.»", source: "Kur'an-ı Kerim · Asr, 103/1–3" }
 ];
 
 function getTytCountdownData() {
@@ -714,26 +774,54 @@ function getTytCountdownData() {
   return { done: false, days, pct };
 }
 
-function renderTytCountdownHtml() {
+function renderCompactSummaryCardHtml(tytAvg26, aytAvg26) {
   const cd = getTytCountdownData();
+  const tytTgt = DATA.targets.TYT;
+  const aytTgt = DATA.targets.AYT;
+  const tytGap = tytAvg26 !== null ? (tytTgt - tytAvg26) : null;
+  const aytGap = aytAvg26 !== null ? (aytTgt - aytAvg26) : null;
+  const tytLvl = getTargetLevel(tytAvg26, tytTgt);
+  const aytLvl = getTargetLevel(aytAvg26, aytTgt);
+  const fmtGap = (g) => {
+    if (g === null) return "—";
+    if (g <= 0) return `Hedef +${fmtNum(Math.abs(g))}`;
+    return `Hedefe -${fmtNum(g)}`;
+  };
   return `
-    <section class="countdown-card" id="tyt-countdown-card">
-      <div class="countdown-top">
-        <div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
-            <span class="tag gold">⏳ 2027 YKS · TYT Sayacı</span>
-            <span style="font-size:11.5px;color:var(--muted)" class="num">19 Haziran 2027 Cumartesi</span>
+    <section class="compact-summary-card" id="compact-summary-card">
+      <div class="cs-grid">
+        <div class="cs-cell cs-days">
+          <div class="cs-label">⏳ 2027 YKS'ye Kalan</div>
+          <div class="cs-val-row num">
+            <span class="cs-big" id="cd-days">${cd.done ? "Bugün!" : cd.days}</span>
+            ${cd.done ? "" : `<span class="cs-unit">gün</span>`}
           </div>
-          <div class="countdown-days-wrap">
-            <span class="countdown-days num" id="cd-days">${cd.done ? "Bugün!" : cd.days}</span>
-            ${cd.done ? "" : `<span class="countdown-unit">gün kaldı</span>`}
-          </div>
+          <div class="cs-sub num">19 Haz 2027 · Sezon %${cd.pct}</div>
+          <div class="prog-track" style="height:5px;margin-top:6px"><div class="prog-fill" style="width:${cd.pct}%;background:var(--gold)"></div></div>
         </div>
+
+        <button type="button" class="cs-cell cs-metric" onclick="setExamFilter('TYT')">
+          <div class="cs-label">TYT Ortalaması</div>
+          <div class="cs-val-row num">
+            <span class="cs-big" style="color:${tytLvl.color}">${fmtNum(tytAvg26)}</span>
+            <span class="cs-unit">/ ${fmtNum(tytTgt)}</span>
+          </div>
+          <span class="cs-gap-pill num" style="background:${tytLvl.soft};color:${tytLvl.color}">${fmtGap(tytGap)} net</span>
+        </button>
+
+        <button type="button" class="cs-cell cs-metric" onclick="setExamFilter('AYT')">
+          <div class="cs-label">AYT Ortalaması</div>
+          <div class="cs-val-row num">
+            <span class="cs-big" style="color:${aytLvl.color}">${fmtNum(aytAvg26)}</span>
+            <span class="cs-unit">/ ${fmtNum(aytTgt)}</span>
+          </div>
+          <span class="cs-gap-pill num" style="background:${aytLvl.soft};color:${aytLvl.color}">${fmtGap(aytGap)} net</span>
+        </button>
       </div>
-      <div class="prog-track" style="height:6px"><div class="prog-fill" style="width:${cd.pct}%"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)" class="num">
-        <span>ÖSYM 2027 Resmî Takvimi</span>
-        <span>Sezon ilerlemesi: <b>%${cd.pct}</b></span>
+      <div class="cs-foot">
+        <span class="leg-item"><span class="dot" style="background:var(--lvl-good)"></span>Yakın (≥%90)</span>
+        <span class="leg-item"><span class="dot" style="background:var(--lvl-mid-bar)"></span>Orta (%75–89)</span>
+        <span class="leg-item"><span class="dot" style="background:var(--lvl-bad)"></span>Uzak (&lt;%75)</span>
       </div>
     </section>
   `;
@@ -756,16 +844,17 @@ function renderSpiritCardHtml() {
     <section class="spirit-card" id="spirit-card-host">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span class="tag sage">🌿 ${escHtml(item.cat)}</span>
+          <span class="tag gold">🌿 ${escHtml(item.cat)}</span>
           <span class="tag">${escHtml(item.type)}</span>
         </div>
         <button type="button" class="mini-action" onclick="nextSpiritCard()">↻ Başka Gör</button>
       </div>
+      ${item.ar ? `<div class="spirit-ar" dir="rtl" lang="ar">${escHtml(item.ar)}</div>` : ""}
       <div class="spirit-quote serif">${escHtml(item.text)}</div>
       <div class="spirit-foot">
         <span class="spirit-source">📖 ${escHtml(item.source)}</span>
         <div class="chip-row">
-          ${cats.map(c => `<button type="button" class="chip-btn" style="padding:3px 8px;font-size:10.5px" data-active="${spiritCat===c}" onclick="setSpiritCat('${c}')">${c === "ALL" ? "Tümü" : c}</button>`).join("")}
+          ${cats.map(c => `<button type="button" class="chip-btn" style="padding:3px 9px;font-size:11px" data-active="${spiritCat===c}" onclick="setSpiritCat('${c}')">${c === "ALL" ? "Tümü" : c}</button>`).join("")}
         </div>
       </div>
     </section>
@@ -798,30 +887,32 @@ function renderHub() {
   const tytAvg24 = avg(tyt24.map(e => e.toplam));
   const tytBest = tytAll.reduce((a, b) => b.toplam > a.toplam ? b : a);
   const tytPct = Math.min(100, Math.round((tytAvg26 / DATA.targets.TYT) * 100));
+  const tytLvl = getTargetLevel(tytAvg26, DATA.targets.TYT);
 
   const aytAvg26 = avg(ayt26.map(e => e.toplam));
   const aytAvg24 = avg(ayt24.map(e => e.toplam));
   const aytBest = aytAll.reduce((a, b) => b.toplam > a.toplam ? b : a);
   const aytPct = Math.min(100, Math.round((aytAvg26 / DATA.targets.AYT) * 100));
+  const aytLvl = getTargetLevel(aytAvg26, DATA.targets.AYT);
 
   const owner = isOwner();
   box.innerHTML = `
-    ${renderTytCountdownHtml()}
+    ${renderCompactSummaryCardHtml(tytAvg26, aytAvg26)}
     ${renderSpiritCardHtml()}
 
     <section class="grid-2">
       <div class="hero-card">
         <div class="hero-top">
-          <span class="tag gold">TYT · 2026–27 Ortalaması</span>
+          <span class="tag">TYT · 2026–27 Ortalaması</span>
           ${owner
-            ? `<button type="button" class="tag sage target-editable" onclick="openTargetModal('TYT')" title="TYT hedefini değiştir">Hedef: ${fmtNum(DATA.targets.TYT)} ✎</button>`
-            : `<span class="tag sage">Hedef: ${fmtNum(DATA.targets.TYT)}</span>`}
+            ? `<button type="button" class="tag target-editable" style="background:${tytLvl.soft};color:${tytLvl.color}" onclick="openTargetModal('TYT')" title="TYT hedefini değiştir">Hedef: ${fmtNum(DATA.targets.TYT)} (%${tytLvl.pct}) ✎</button>`
+            : `<span class="tag" style="background:${tytLvl.soft};color:${tytLvl.color}">Hedef: ${fmtNum(DATA.targets.TYT)} (%${tytLvl.pct})</span>`}
         </div>
         <div>
-          <span class="big-num num">${fmtNum(tytAvg26)}</span>
+          <span class="big-num num" style="color:${tytLvl.color}">${fmtNum(tytAvg26)}</span>
           <span class="big-denom num" ${owner ? `style="cursor:pointer" onclick="openTargetModal('TYT')" title="Hedefi düzenle"` : ""}>/ ${fmtNum(DATA.targets.TYT)} net</span>
         </div>
-        <div class="prog-track"><div class="prog-fill" style="width:${tytPct}%"></div></div>
+        <div class="prog-track"><div class="prog-fill" style="width:${tytPct}%;background:${tytLvl.bar}"></div></div>
         <div class="journey-strip num">
           <span>11. Sınıf <b>${DATA.profile.grade11_tyt_avg}</b></span> →
           <span>12. Sınıf <b>${fmtNum(tytAvg24)}</b></span> →
@@ -832,16 +923,16 @@ function renderHub() {
 
       <div class="hero-card">
         <div class="hero-top">
-          <span class="tag gold">AYT Sayısal · 2026–27</span>
+          <span class="tag">AYT Sayısal · 2026–27</span>
           ${owner
-            ? `<button type="button" class="tag sage target-editable" onclick="openTargetModal('AYT')" title="AYT hedefini değiştir">Hedef: ${fmtNum(DATA.targets.AYT)} ✎</button>`
-            : `<span class="tag sage">Hedef: ${fmtNum(DATA.targets.AYT)}</span>`}
+            ? `<button type="button" class="tag target-editable" style="background:${aytLvl.soft};color:${aytLvl.color}" onclick="openTargetModal('AYT')" title="AYT hedefini değiştir">Hedef: ${fmtNum(DATA.targets.AYT)} (%${aytLvl.pct}) ✎</button>`
+            : `<span class="tag" style="background:${aytLvl.soft};color:${aytLvl.color}">Hedef: ${fmtNum(DATA.targets.AYT)} (%${aytLvl.pct})</span>`}
         </div>
         <div>
-          <span class="big-num num">${fmtNum(aytAvg26)}</span>
+          <span class="big-num num" style="color:${aytLvl.color}">${fmtNum(aytAvg26)}</span>
           <span class="big-denom num" ${owner ? `style="cursor:pointer" onclick="openTargetModal('AYT')" title="Hedefi düzenle"` : ""}>/ ${fmtNum(DATA.targets.AYT)} net</span>
         </div>
-        <div class="prog-track"><div class="prog-fill ayt" style="width:${aytPct}%"></div></div>
+        <div class="prog-track"><div class="prog-fill" style="width:${aytPct}%;background:${aytLvl.bar}"></div></div>
         <div class="journey-strip num">
           <span>12. Sınıf <b>${fmtNum(aytAvg24)}</b></span> →
           <span>2025 YKS <b>50,50</b></span> →
@@ -866,18 +957,18 @@ function renderHub() {
       ` : `
         <div class="kpi-mini">
           <div class="kpi-mini-label">TYT Sezon Sıçraması</div>
-          <div class="kpi-mini-val num" style="color:var(--sage)">+${fmtNum(tytAvg26 - tytAvg24)}</div>
+          <div class="kpi-mini-val num" style="color:var(--s1)">▲ +${fmtNum(tytAvg26 - tytAvg24)}</div>
           <div class="kpi-mini-sub">12. snf ${fmtNum(tytAvg24)} → ${fmtNum(tytAvg26)}</div>
         </div>
       `}
       <div class="kpi-mini">
         <div class="kpi-mini-label">TYT Tüm Zamanlar</div>
-        <div class="kpi-mini-val num" style="color:var(--gold-strong)">${fmtNum(tytBest.toplam)}</div>
+        <div class="kpi-mini-val num" style="color:${getTargetLevel(tytBest.toplam, DATA.targets.TYT).color}">${fmtNum(tytBest.toplam)}</div>
         <div class="kpi-mini-sub">${tytBest.yayin} · ${fmtDateShort(tytBest.tarih)}</div>
       </div>
       <div class="kpi-mini">
         <div class="kpi-mini-label">2026 YKS Y-SAY</div>
-        <div class="kpi-mini-val num" style="color:var(--sage)">73.117</div>
+        <div class="kpi-mini-val num" style="color:var(--official)">73.117</div>
         <div class="kpi-mini-sub">TYT 88,75 · AYT 53,00</div>
       </div>
     </section>
@@ -968,39 +1059,47 @@ function renderKPIStrip(tur) {
   const best = cur.length ? cur.reduce((a, b) => b.toplam > a.toplam ? b : a) : null;
   const last = cur.length ? cur[cur.length - 1] : null;
   const tgt = DATA.targets[tur];
+  const avgLvl = getTargetLevel(avg26, tgt);
+  const lastLvl = getTargetLevel(last ? last.toplam : null, tgt);
+  const gapVal = last ? (tgt - last.toplam) : null;
 
   document.getElementById("kpi-strip").innerHTML = `
     <div class="kpi-mini">
       <div class="kpi-mini-label">2026–27 Ort.</div>
-      <div class="kpi-mini-val num">${fmtNum(avg26)}</div>
-      <div class="kpi-mini-sub">12. sınıf ort: ${fmtNum(avg24)}</div>
+      <div class="kpi-mini-val num" style="color:${avgLvl.color}">${fmtNum(avg26)}</div>
+      <div class="kpi-mini-sub">12. sınıf ort: ${fmtNum(avg24)} · %${avgLvl.pct}</div>
     </div>
     <div class="kpi-mini">
       <div class="kpi-mini-label">Sezon Sıçraması</div>
-      <div class="kpi-mini-val num" style="color:var(--sage)">${jump !== null ? "+" + fmtNum(jump) : "—"}</div>
+      <div class="kpi-mini-val num" style="color:var(--s1)">${jump !== null ? (jump >= 0 ? "▲ +" : "▼ ") + fmtNum(jump) : "—"}</div>
       <div class="kpi-mini-sub">Rekor: ${best ? fmtNum(best.toplam) + " (" + best.yayin + ")" : "—"}</div>
     </div>
     <div class="kpi-mini">
       <div class="kpi-mini-label">Son Sınav</div>
-      <div class="kpi-mini-val num">${last ? fmtNum(last.toplam) : "—"}</div>
+      <div class="kpi-mini-val num" style="color:${lastLvl.color}">${last ? fmtNum(last.toplam) : "—"}</div>
       <div class="kpi-mini-sub">${last ? last.yayin + " · " + fmtDateShort(last.tarih) : "—"}</div>
     </div>
     <div class="kpi-mini ${isOwner() ? 'kpi-clickable' : ''}" ${isOwner() ? `onclick="openTargetModal('${tur}')" title="Hedef neti düzenle"` : ""}>
       <div class="kpi-mini-label">Hedef (${fmtNum(tgt)})${isOwner() ? " ✎" : ""}</div>
-      <div class="kpi-mini-val num" style="color:var(--gold-strong)">${last ? "-" + fmtNum(tgt - last.toplam) : "—"}</div>
-      <div class="kpi-mini-sub">Rekora kalan: ${best ? "-" + fmtNum(tgt - best.toplam) : "—"}</div>
+      <div class="kpi-mini-val num" style="color:${lastLvl.color}">${gapVal !== null ? (gapVal <= 0 ? "+" + fmtNum(Math.abs(gapVal)) : "-" + fmtNum(gapVal)) : "—"}</div>
+      <div class="kpi-mini-sub">Rekora kalan: ${best ? ((tgt - best.toplam) <= 0 ? "+" + fmtNum(Math.abs(tgt - best.toplam)) : "-" + fmtNum(tgt - best.toplam)) : "—"}</div>
     </div>
   `;
+}
+
+function formatExamBreakdownHtml(d) {
+  return d.ozet
+    ? "Genel özet tablo (ders kırılımı yok)"
+    : (d.tur === "TYT"
+        ? `TR <b>${fmtNum(d.tr)}</b> · SOS <b>${fmtNum(d.sos)}</b> · MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FEN <b>${fmtNum(d.fen)}</b>`
+        : `MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FİZ <b>${fmtNum(d.fiz)}</b> · KİM <b>${fmtNum(d.kim)}</b> · BİY <b>${fmtNum(d.biy)}</b>`);
 }
 
 function renderInspect(d) {
   const box = document.getElementById("inspect-box");
   if (!d) { box.innerHTML = ""; return; }
-  const subText = d.ozet
-    ? "Genel özet tablo (ders kırılımı yok)"
-    : (d.tur === "TYT"
-        ? `TR <b>${fmtNum(d.tr)}</b> · SOS <b>${fmtNum(d.sos)}</b> · MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FEN <b>${fmtNum(d.fen)}</b>`
-        : `MAT <b>${fmtNum(d.mat)}</b>${d.geo !== null ? ` (Geo ${fmtNum(d.geo)})` : ""} · FİZ <b>${fmtNum(d.fiz)}</b> · KİM <b>${fmtNum(d.kim)}</b> · BİY <b>${fmtNum(d.biy)}</b>`);
+  const subText = formatExamBreakdownHtml(d);
+  const lvl = getTargetLevel(d.toplam, DATA.targets[d.tur]);
   const activeTags = isOwner() ? getExamErrorTags(d.id) : [];
   const tagRow = isOwner() ? `
     <div class="inspect-tags">
@@ -1010,13 +1109,114 @@ function renderInspect(d) {
   ` : "";
   box.innerHTML = `
     <div style="min-width:0;flex:1">
-      <div class="inspect-title">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
-      <div class="inspect-meta">${d.tarih} · ${d.sezon}${d.rank && d.rank !== "—" ? " · " + d.rank : ""}</div>
+      <div class="inspect-title">${d.osym ? `<span class="tag official" style="margin-right:6px;padding:2px 7px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</div>
+      <div class="inspect-meta">${d.tarih} · ${d.sezon}${d.rank && d.rank !== "—" ? " · " + escHtml(d.rank) : ""} · <span style="color:${lvl.color};font-weight:700">%${lvl.pct} (${lvl.label})</span></div>
       <div style="margin-top:5px" class="num">${subText}</div>
     </div>
-    <div class="inspect-net num">${fmtNum(d.toplam)} <span style="font-size:12px;font-weight:600;color:var(--muted)">net</span></div>
+    <div class="inspect-net num" style="color:${lvl.color}">${fmtNum(d.toplam)} <span style="font-size:12px;font-weight:600;color:var(--muted)">net</span></div>
     ${tagRow}
   `;
+}
+
+function buildTimelineSvg(tur, data, selectedId) {
+  const tgt = DATA.targets[tur];
+  const W = Math.max(680, data.length * 46 + 96);
+  const H = 288;
+  const pad = { top: 30, right: 36, bottom: 62, left: 42 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const nets = data.map(d => d.toplam);
+  const minVal = Math.max(0, Math.floor((Math.min(...nets) - 8) / 5) * 5);
+  const maxVal = Math.min(tur === "TYT" ? 120 : 80, Math.max(tgt + 5, Math.ceil((Math.max(...nets) + 6) / 5) * 5));
+
+  const xAt = i => data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
+  const yAt = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
+
+  let svg = "";
+  const step = (maxVal - minVal) > 50 ? 10 : 5;
+  for (let v = minVal; v <= maxVal; v += step) {
+    const y = yAt(v);
+    svg += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3" />`;
+    svg += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)">${v}</text>`;
+  }
+
+  // Target line (unified rule: green = target)
+  const yTgt = yAt(tgt);
+  svg += `<line x1="${pad.left}" y1="${yTgt}" x2="${W - pad.right}" y2="${yTgt}" stroke="var(--lvl-good)" stroke-width="1.8" stroke-dasharray="6 4" />`;
+  svg += `<text x="${W - pad.right - 2}" y="${yTgt - 6}" text-anchor="end" fill="var(--lvl-good)" font-weight="700">Hedef ${fmtNum(tgt)}</text>`;
+
+  // Highlight 2026-27 zone
+  const idx26 = data.findIndex(d => d.sezon === "2026-27");
+  if (idx26 > 0) {
+    const xDiv = (xAt(idx26 - 1) + xAt(idx26)) / 2;
+    svg += `<rect x="${xDiv}" y="${pad.top}" width="${W - pad.right - xDiv}" height="${plotH}" fill="var(--s1)" opacity="0.06" rx="6" />`;
+    svg += `<line x1="${xDiv}" y1="${pad.top}" x2="${xDiv}" y2="${pad.top + plotH}" stroke="var(--s1)" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.7" />`;
+    svg += `<text x="${xDiv + 6}" y="${pad.top + 14}" fill="var(--s1)" font-weight="700">2026–27 →</text>`;
+  }
+
+  // Segments by season (neutral palette so green/yellow/red belong strictly to target distance)
+  const segs = [];
+  let curSeg = [];
+  data.forEach((d, i) => {
+    if (curSeg.length && data[curSeg[curSeg.length - 1]].sezon !== d.sezon) {
+      segs.push(curSeg); curSeg = [i];
+    } else curSeg.push(i);
+  });
+  if (curSeg.length) segs.push(curSeg);
+
+  for (let s = 0; s < segs.length - 1; s++) {
+    const a = segs[s][segs[s].length - 1], b = segs[s + 1][0];
+    svg += `<line x1="${xAt(a)}" y1="${yAt(data[a].toplam)}" x2="${xAt(b)}" y2="${yAt(data[b].toplam)}" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="4 4" opacity="0.5" />`;
+  }
+
+  segs.forEach(seg => {
+    const sz = data[seg[0]].sezon;
+    const col = sz === "2026-27" ? "var(--s1)" : (sz === "2025-26" ? "var(--s2)" : "var(--s4)");
+    if (seg.length >= 2) {
+      const pts = seg.map(i => `${xAt(i)},${yAt(data[i].toplam)}`).join(" ");
+      svg += `<polyline fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts}" opacity="0.88" />`;
+    }
+  });
+
+  // Non-overlapping date & publisher label thinning (minimum 72px spacing; always keep first & last)
+  const dx = data.length > 1 ? plotW / (data.length - 1) : plotW;
+  const labelStride = Math.max(1, Math.ceil(72 / Math.max(1, dx)));
+
+  // Points (fill color strictly follows target-distance rule: green / yellow / red)
+  data.forEach((d, i) => {
+    const cx = xAt(i), cy = yAt(d.toplam);
+    const lvl = getTargetLevel(d.toplam, tgt);
+    const col = lvl.color;
+    const isSel = d.id === selectedId;
+    const isLast = i === data.length - 1;
+    const showDateLabel = data.length <= 1 || i === 0 || isLast || (i % labelStride === 0 && (data.length - 1 - i) >= Math.ceil(labelStride * 0.65));
+    const shape = d.osym
+      ? `<rect x="${cx - 6}" y="${cy - 6}" width="12" height="12" transform="rotate(45 ${cx} ${cy})" fill="${col}" stroke="var(--official)" stroke-width="2.3" />`
+      : `<circle cx="${cx}" cy="${cy}" r="${isSel ? 6.6 : 5}" fill="${d.ozet ? 'var(--card)' : col}" stroke="${d.ozet ? col : 'var(--card)'}" stroke-width="${d.ozet ? 2.5 : 2}" />`;
+
+    // Slight vertical stagger if previous point is very close horizontally & vertically
+    let valY = cy - 11;
+    if (i > 0 && dx < 54 && Math.abs(yAt(data[i - 1].toplam) - cy) < 14 && (i % 2 === 1)) {
+      valY = cy + 19;
+    }
+
+    svg += `
+      <g style="cursor:pointer" data-eid="${d.id}">
+        ${isSel ? `<circle cx="${cx}" cy="${cy}" r="11.5" fill="${col}" opacity="0.22" />` : ""}
+        <circle cx="${cx}" cy="${cy}" r="16" fill="transparent" />
+        ${shape}
+        <text x="${cx}" y="${valY}" text-anchor="middle" fill="var(--fg)" font-weight="${isSel || d.osym ? 700 : 600}" style="font-size:10.8px">${fmtNum(d.toplam)}</text>
+        ${showDateLabel ? `
+          <line x1="${cx}" y1="${pad.top + plotH}" x2="${cx}" y2="${pad.top + plotH + 5}" stroke="var(--border)" stroke-width="1" />
+          <text x="${cx}" y="${H - pad.bottom + 18}" text-anchor="middle" fill="var(--muted)" style="font-size:10.8px">${fmtDateShort(d.tarih)}</text>
+          <text x="${cx}" y="${H - pad.bottom + 34}" text-anchor="middle" fill="var(--muted)" style="font-size:10.3px">${escHtml(d.yayin.slice(0, 10))}</text>
+        ` : ""}
+      </g>
+    `;
+  });
+
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${W}px;height:auto;display:block">${svg}</svg>`;
 }
 
 function renderTimeline(tur) {
@@ -1041,86 +1241,7 @@ function renderTimeline(tur) {
   }
   lastTimelineSig = sig;
 
-  const W = Math.max(660, data.length * 48 + 90);
-  const H = 285;
-  const pad = { top: 28, right: 32, bottom: 60, left: 42 };
-  const plotW = W - pad.left - pad.right;
-  const plotH = H - pad.top - pad.bottom;
-
-  const nets = data.map(d => d.toplam);
-  const minVal = Math.max(0, Math.floor((Math.min(...nets) - 8) / 5) * 5);
-  const maxVal = Math.min(tur === "TYT" ? 120 : 80, Math.max(tgt + 5, Math.ceil((Math.max(...nets) + 6) / 5) * 5));
-
-  const xAt = i => data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
-  const yAt = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
-
-  let svg = "";
-  const step = (maxVal - minVal) > 50 ? 10 : 5;
-  for (let v = minVal; v <= maxVal; v += step) {
-    const y = yAt(v);
-    svg += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3" />`;
-    svg += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)">${v}</text>`;
-  }
-
-  // Target line
-  const yTgt = yAt(tgt);
-  svg += `<line x1="${pad.left}" y1="${yTgt}" x2="${W - pad.right}" y2="${yTgt}" stroke="var(--sage)" stroke-width="1.75" stroke-dasharray="6 4" />`;
-  svg += `<text x="${W - pad.right - 2}" y="${yTgt - 6}" text-anchor="end" fill="var(--sage)" font-weight="700">Hedef ${tgt}</text>`;
-
-  // Highlight 2026-27 zone
-  const idx26 = data.findIndex(d => d.sezon === "2026-27");
-  if (idx26 > 0) {
-    const xDiv = (xAt(idx26 - 1) + xAt(idx26)) / 2;
-    svg += `<rect x="${xDiv}" y="${pad.top}" width="${W - pad.right - xDiv}" height="${plotH}" fill="var(--gold)" opacity="0.08" rx="6" />`;
-    svg += `<line x1="${xDiv}" y1="${pad.top}" x2="${xDiv}" y2="${pad.top + plotH}" stroke="var(--gold-strong)" stroke-width="1.3" stroke-dasharray="5 4" />`;
-    svg += `<text x="${xDiv + 6}" y="${pad.top + 14}" fill="var(--gold-strong)" font-weight="700">2026–27 →</text>`;
-  }
-
-  // Segments by season
-  const segs = [];
-  let curSeg = [];
-  data.forEach((d, i) => {
-    if (curSeg.length && data[curSeg[curSeg.length - 1]].sezon !== d.sezon) {
-      segs.push(curSeg); curSeg = [i];
-    } else curSeg.push(i);
-  });
-  if (curSeg.length) segs.push(curSeg);
-
-  for (let s = 0; s < segs.length - 1; s++) {
-    const a = segs[s][segs[s].length - 1], b = segs[s + 1][0];
-    svg += `<line x1="${xAt(a)}" y1="${yAt(data[a].toplam)}" x2="${xAt(b)}" y2="${yAt(data[b].toplam)}" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.55" />`;
-  }
-
-  segs.forEach(seg => {
-    const sz = data[seg[0]].sezon;
-    const col = sz === "2026-27" ? "var(--c1)" : (sz === "2025-26" ? "var(--c3)" : "var(--c2)");
-    if (seg.length >= 2) {
-      const pts = seg.map(i => `${xAt(i)},${yAt(data[i].toplam)}`).join(" ");
-      svg += `<polyline fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${pts}" />`;
-    }
-  });
-
-  // Points
-  data.forEach((d, i) => {
-    const cx = xAt(i), cy = yAt(d.toplam);
-    const col = d.osym ? "var(--terra)" : (d.sezon === "2026-27" ? "var(--c1)" : (d.sezon === "2025-26" ? "var(--c3)" : "var(--c2)"));
-    const isSel = d.id === state.selectedId;
-    const shape = d.osym
-      ? `<rect x="${cx-5.5}" y="${cy-5.5}" width="11" height="11" transform="rotate(45 ${cx} ${cy})" fill="var(--terra)" stroke="var(--card)" stroke-width="2" />`
-      : `<circle cx="${cx}" cy="${cy}" r="${isSel ? 6.5 : 4.8}" fill="${d.ozet ? 'var(--card)' : col}" stroke="${d.ozet ? col : 'var(--card)'}" stroke-width="${d.ozet ? 2.4 : 2}" />`;
-    svg += `
-      <g style="cursor:pointer" data-eid="${d.id}">
-        ${isSel ? `<circle cx="${cx}" cy="${cy}" r="11" fill="var(--gold)" opacity="0.25" />` : ""}
-        <circle cx="${cx}" cy="${cy}" r="16" fill="transparent" />
-        ${shape}
-        <text x="${cx}" y="${cy - 11}" text-anchor="middle" fill="var(--fg)" font-weight="${isSel || d.osym ? 700 : 600}">${fmtNum(d.toplam)}</text>
-        <text x="${cx}" y="${H - pad.bottom + 18}" text-anchor="middle" fill="var(--muted)">${fmtDateShort(d.tarih)}</text>
-        <text x="${cx}" y="${H - pad.bottom + 34}" text-anchor="middle" fill="var(--muted)">${d.yayin.slice(0, 9)}</text>
-      </g>
-    `;
-  });
-
-  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${W}px;height:auto;display:block">${svg}</svg>`;
+  wrap.innerHTML = buildTimelineSvg(tur, data, state.selectedId);
   // Auto-scroll right to latest exam on first load
   const scroller = wrap.parentElement;
   if (scroller && !scroller.dataset.scrolled) {
@@ -1147,6 +1268,7 @@ function renderSeasonBars(tur) {
   const allT = DATA.exams.filter(e => e.tur === tur && !e.ozet);
   const s1 = allT.filter(e => e.sezon === "2024-25");
   const s2 = allT.filter(e => e.sezon === "2026-27");
+  const tgtRatio = DATA.targets[tur] / (tur === "TYT" ? 120 : 80);
   const specs = tur === "TYT"
     ? [
         { k: "tr", l: "Türkçe", m: 40 },
@@ -1169,19 +1291,21 @@ function renderSeasonBars(tur) {
     const diff = (a1 !== null && a2 !== null) ? a2 - a1 : null;
     const p1 = a1 !== null ? Math.max(0, Math.min(100, (a1 / sp.m) * 100)) : 0;
     const p2 = a2 !== null ? Math.max(0, Math.min(100, (a2 / sp.m) * 100)) : 0;
-    const dColor = diff >= 0 ? "var(--sage)" : "var(--terra)";
+    const subTgt = sp.m * tgtRatio;
+    const lvl = getTargetLevel(a2, subTgt);
+    const diffStr = diff !== null ? `${diff >= 0 ? "▲ +" : "▼ "}${fmtNum(diff)}` : "—";
     return `
       <div class="sbar-item">
         <div class="sbar-head">
           <span><b>${sp.l}</b> <span style="color:var(--muted)">(${sp.m})</span></span>
           <span class="num">
-            <span style="color:var(--muted)">${fmtNum(a1)}</span> → <b>${fmtNum(a2)}</b>
-            <span style="color:${dColor};font-weight:700;margin-left:5px">(${diff !== null ? (diff >= 0 ? "+" : "") + fmtNum(diff) : "—"})</span>
+            <span style="color:var(--muted)">${fmtNum(a1)}</span> → <b style="color:${lvl.color}">${fmtNum(a2)}</b>
+            <span style="color:var(--fg-soft);font-weight:600;margin-left:5px;font-size:11.5px">(${diffStr})</span>
           </span>
         </div>
         <div class="sbar-tracks">
           <div class="sbar-bg"><div class="sbar-fill-old" style="width:${p1}%"></div></div>
-          <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${p2}%"></div></div>
+          <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${p2}%;background:${lvl.bar}"></div></div>
         </div>
       </div>
     `;
@@ -1195,7 +1319,7 @@ function renderSubInspect(d, series) {
   box.classList.remove("hidden");
   box.innerHTML = `
     <div style="min-width:0">
-      <div class="sub-inspect-title">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
+      <div class="sub-inspect-title">${d.osym ? "🏛️ " : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</div>
       <div style="font-size:11px;color:var(--muted)" class="num">${d.tarih} · Toplam <b>${fmtNum(d.toplam)}</b> net</div>
     </div>
     <div class="sub-inspect-vals num">
@@ -1204,21 +1328,25 @@ function renderSubInspect(d, series) {
   `;
 }
 
-function renderSubChart(tur) {
-  const data = getFiltered(tur).filter(d => !d.ozet);
-  const series = tur === "TYT"
+function getSubSeries(tur) {
+  return tur === "TYT"
     ? [
-        { k: "tr", l: "TR", c: "var(--c1)" },
-        { k: "mat", l: "MAT", c: "var(--c3)" },
-        { k: "fen", l: "FEN", c: "var(--c4)" },
-        { k: "sos", l: "SOS", c: "var(--c2)" }
+        { k: "tr", l: "TR", c: "var(--s1)" },
+        { k: "mat", l: "MAT", c: "var(--s2)" },
+        { k: "fen", l: "FEN", c: "var(--s3)" },
+        { k: "sos", l: "SOS", c: "var(--s4)" }
       ]
     : [
-        { k: "mat", l: "MAT", c: "var(--c1)" },
-        { k: "fiz", l: "FİZ", c: "var(--c3)" },
-        { k: "kim", l: "KİM", c: "var(--c4)" },
-        { k: "biy", l: "BİY", c: "var(--c2)" }
+        { k: "mat", l: "MAT", c: "var(--s1)" },
+        { k: "fiz", l: "FİZ", c: "var(--s2)" },
+        { k: "kim", l: "KİM", c: "var(--s3)" },
+        { k: "biy", l: "BİY", c: "var(--s4)" }
       ];
+}
+
+function renderSubChart(tur) {
+  const data = getFiltered(tur).filter(d => !d.ozet);
+  const series = getSubSeries(tur);
 
   document.getElementById("sub-legend").innerHTML = series.map(s =>
     `<span class="leg-item"><span class="dot" style="background:${s.c}"></span>${s.l}</span>`
@@ -1262,7 +1390,7 @@ function renderSubChart(tur) {
   // Active vertical crosshair line
   const activeIdx = data.findIndex(d => d.id === state.subSelectedId);
   const ax = xAt(Math.max(0, activeIdx));
-  svg += `<line id="sub-guide" x1="${ax}" y1="${pad.top}" x2="${ax}" y2="${pad.top + plotH}" stroke="var(--gold-strong)" stroke-width="1.3" stroke-dasharray="3 3" opacity="0.7" />`;
+  svg += `<line id="sub-guide" x1="${ax}" y1="${pad.top}" x2="${ax}" y2="${pad.top + plotH}" stroke="var(--s1)" stroke-width="1.3" stroke-dasharray="3 3" opacity="0.7" />`;
 
   series.forEach(s => {
     const pts = data.map((d, i) => `${xAt(i)},${yAt(d[s.k])}`).join(" ");
@@ -1350,38 +1478,45 @@ function renderSubTable(tur) {
     return;
   }
 
+  const tgt = DATA.targets[tur];
   if (tur === "TYT") {
     head.innerHTML = `<tr><th>Tarih</th><th>Sınav</th><th class="r">TR</th><th class="r">SOS</th><th class="r">MAT</th><th class="r">FEN</th><th class="r">Toplam</th></tr>`;
-    body.innerHTML = base.map(d => `
+    body.innerHTML = base.map(d => {
+      const lvl = getTargetLevel(d.toplam, tgt);
+      return `
       <tr style="cursor:pointer" onclick="focusExamOnChart('${d.id}')">
         <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
         <td>
-          <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
-          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + d.rank : "")}</div>
+          <div style="font-weight:600">${d.osym ? `<span class="tag official" style="margin-right:5px;padding:1px 6px;font-size:10px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</div>
+          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + escHtml(d.rank) : "")}</div>
         </td>
         <td class="r num">${fmtNum(d.tr)}</td>
         <td class="r num">${fmtNum(d.sos)}</td>
         <td class="r num" style="font-weight:600">${fmtNum(d.mat)}</td>
         <td class="r num">${fmtNum(d.fen)}</td>
-        <td class="r num" style="font-weight:700;color:${d.osym ? 'var(--terra)' : 'var(--fg)'}">${fmtNum(d.toplam)}</td>
+        <td class="r num" style="font-weight:700;color:${lvl.color}">${fmtNum(d.toplam)}</td>
       </tr>
-    `).join("");
+    `;
+    }).join("");
   } else {
     head.innerHTML = `<tr><th>Tarih</th><th>Sınav</th><th class="r">MAT</th><th class="r">FİZ</th><th class="r">KİM</th><th class="r">BİY</th><th class="r">Toplam</th></tr>`;
-    body.innerHTML = base.map(d => `
+    body.innerHTML = base.map(d => {
+      const lvl = getTargetLevel(d.toplam, tgt);
+      return `
       <tr style="cursor:pointer" onclick="focusExamOnChart('${d.id}')">
         <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
         <td>
-          <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad}</div>
-          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + d.rank : "")}</div>
+          <div style="font-weight:600">${d.osym ? `<span class="tag official" style="margin-right:5px;padding:1px 6px;font-size:10px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</div>
+          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + escHtml(d.rank) : "")}</div>
         </td>
         <td class="r num" style="font-weight:600">${fmtNum(d.mat)}</td>
         <td class="r num">${fmtNum(d.fiz)}</td>
         <td class="r num">${fmtNum(d.kim)}</td>
         <td class="r num">${fmtNum(d.biy)}</td>
-        <td class="r num" style="font-weight:700;color:${d.osym ? 'var(--terra)' : 'var(--fg)'}">${fmtNum(d.toplam)}</td>
+        <td class="r num" style="font-weight:700;color:${lvl.color}">${fmtNum(d.toplam)}</td>
       </tr>
-    `).join("");
+    `;
+    }).join("");
   }
 }
 
@@ -1409,13 +1544,13 @@ function renderKpssDhbtChart(items) {
     const yTop = yAt(it.score);
     const yBot = yAt(minVal);
     const h = Math.max(8, yBot - yTop);
-    const fill = it.type === "DHBT" ? "var(--gold)" : (i === 1 ? "var(--sage)" : "var(--c2)");
+    const fill = it.type === "DHBT" ? "var(--s2)" : (i === 1 ? "var(--s1)" : "var(--s3)");
     centers.push({ x: cx, y: yTop, it });
 
     svg += `
       <rect x="${cx - barW / 2}" y="${yTop}" width="${barW}" height="${h}" rx="12" fill="${fill}" opacity="0.9" />
       <text x="${cx}" y="${yTop - 10}" text-anchor="middle" fill="var(--fg)" font-weight="700" style="font-size:13px">${fmtNum(it.score)} puan</text>
-      <text x="${cx}" y="${yTop + 20}" text-anchor="middle" fill="${it.type === 'DHBT' ? 'var(--gold-fg)' : '#FFFDF9'}" font-weight="700" style="font-size:11px">${it.badge}</text>
+      <text x="${cx}" y="${yTop + 20}" text-anchor="middle" fill="#FFFFFF" font-weight="700" style="font-size:11px">${it.badge}</text>
       <text x="${cx}" y="${H - pad.bottom + 20}" text-anchor="middle" fill="var(--fg)" font-weight="700">${it.shortLabel}</text>
       <text x="${cx}" y="${H - pad.bottom + 36}" text-anchor="middle" fill="var(--muted)">${it.date} · ${it.netStr}</text>
     `;
@@ -1423,19 +1558,67 @@ function renderKpssDhbtChart(items) {
 
   if (centers.length >= 2) {
     const pts = centers.map(c => `${c.x},${c.y - 26}`).join(" ");
-    svg += `<polyline fill="none" stroke="var(--gold-strong)" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.7" points="${pts}" />`;
+    svg += `<polyline fill="none" stroke="var(--s4)" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.7" points="${pts}" />`;
   }
 
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:680px;height:auto;display:block;margin:0 auto">${svg}</svg>`;
 }
 
-function getArchiveRows() {
+function renderMiniTrendSvg(tur) {
+  const data = DATA.exams.filter(e => e.tur === tur);
+  if (!data.length) return `<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">Kayıt yok.</div>`;
+  const tgt = DATA.targets[tur];
+  const W = 400, H = 158;
+  const pad = { top: 18, right: 16, bottom: 30, left: 34 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+  const nets = data.map(d => d.toplam);
+  const minVal = Math.max(0, Math.floor((Math.min(...nets) - 6) / 5) * 5);
+  const maxVal = Math.min(tur === "TYT" ? 120 : 80, Math.max(tgt + 4, Math.ceil((Math.max(...nets) + 4) / 5) * 5));
+  const xAt = i => data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
+  const yAt = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
+
+  let svg = "";
+  const yTgt = yAt(tgt);
+  svg += `<line x1="${pad.left}" y1="${yTgt}" x2="${W - pad.right}" y2="${yTgt}" stroke="var(--lvl-good)" stroke-width="1.4" stroke-dasharray="5 4" />`;
+  svg += `<text x="${W - pad.right - 2}" y="${yTgt - 4}" text-anchor="end" fill="var(--lvl-good)" font-weight="700" style="font-size:10px">Hedef ${fmtNum(tgt)}</text>`;
+  svg += `<text x="${pad.left - 6}" y="${yAt(maxVal) + 4}" text-anchor="end" fill="var(--muted)" style="font-size:10px">${maxVal}</text>`;
+  svg += `<text x="${pad.left - 6}" y="${yAt(minVal) + 4}" text-anchor="end" fill="var(--muted)" style="font-size:10px">${minVal}</text>`;
+
+  if (data.length >= 2) {
+    const pts = data.map((d, i) => `${xAt(i)},${yAt(d.toplam)}`).join(" ");
+    svg += `<polyline fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts}" opacity="0.82" />`;
+  }
+
+  data.forEach((d, i) => {
+    const cx = xAt(i), cy = yAt(d.toplam);
+    const lvl = getTargetLevel(d.toplam, tgt);
+    if (d.osym) {
+      svg += `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" transform="rotate(45 ${cx} ${cy})" fill="${lvl.color}" stroke="var(--official)" stroke-width="1.6" />`;
+    } else {
+      svg += `<circle cx="${cx}" cy="${cy}" r="${i === data.length - 1 ? 4.4 : 3.2}" fill="${lvl.color}" stroke="var(--card)" stroke-width="1.3" />`;
+    }
+  });
+
+  // Non-overlapping date ticks (at most 4 ticks)
+  const tickStep = Math.max(1, Math.ceil((data.length - 1) / 3));
+  data.forEach((d, i) => {
+    const isLast = i === data.length - 1;
+    if (i === 0 || isLast || (i % tickStep === 0 && (data.length - 1 - i) >= Math.ceil(tickStep * 0.6))) {
+      const anchor = i === 0 ? "start" : (isLast ? "end" : "middle");
+      svg += `<text x="${xAt(i)}" y="${H - 8}" text-anchor="${anchor}" fill="var(--muted)" style="font-size:10px">${fmtDateShort(d.tarih)}</text>`;
+    }
+  });
+
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${svg}</svg>`;
+}
+
+function getArchiveRows(forcedMode) {
+  const mode = forcedMode || (state.view === "OSYM" ? "OSYM" : "ALL");
   const q = (state.search || "").toLowerCase().trim();
   let rows = DATA.exams.filter(e => {
-    if (state.archiveFilter === "TYT" && e.tur !== "TYT") return false;
-    if (state.archiveFilter === "AYT" && e.tur !== "AYT") return false;
-    if (state.archiveFilter === "OSYM" && !e.osym) return false;
-    if (q && !(e.yayin + " " + e.ad + " " + e.tur + " " + e.tarih + " " + e.sezon).toLowerCase().includes(q)) return false;
+    if (mode === "OSYM" && !e.osym) return false;
+    if (q && !(e.yayin + " " + e.ad + " " + e.tur + " " + e.tarih + " " + e.sezon + " " + (e.osym ? "ösym " + getOfficialBadgeLabel(e) : "")).toLowerCase().includes(q)) return false;
     return true;
   });
   rows = [...rows];
@@ -1448,34 +1631,31 @@ function renderArchiveRows() {
   const tbody = document.getElementById("archive-tbody");
   const titleEl = document.getElementById("archive-title");
   if (!tbody) return;
-  const rows = getArchiveRows();
-  if (titleEl) titleEl.textContent = `Tüm YKS / MSÜ Sınav Arşivi (${rows.length})`;
+  const isOsymOnly = state.view === "OSYM";
+  const rows = getArchiveRows(isOsymOnly ? "OSYM" : "ALL");
+  if (titleEl) titleEl.textContent = isOsymOnly ? `Resmî ÖSYM YKS / MSÜ Kayıtları (${rows.length})` : `Tüm Deneme Arşivi (${rows.length})`;
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Aramana uyan sınav bulunamadı.</td></tr>`;
     return;
   }
   const owner = isOwner();
-  tbody.innerHTML = rows.map(d => `
-    <tr>
+  tbody.innerHTML = rows.map(d => {
+    const lvl = getTargetLevel(d.toplam, DATA.targets[d.tur]);
+    const officialTag = d.osym ? `<span class="tag official" style="margin-left:4px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : "";
+    return `
+    <tr style="cursor:pointer" onclick="setExamFilter('${d.tur}');setTimeout(()=>focusExamOnChart('${d.id}'),40)">
       <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
       <td class="nowrap">
-        <span class="tag ${d.draft ? 'sage' : (d.osym ? 'terra' : (d.sezon==='2026-27' ? 'gold' : ''))}">${d.draft ? 'Taslak ' : ''}${d.tur}</span>
+        <span class="tag ${d.draft ? 'gold' : (d.sezon === '2026-27' ? 'gold' : '')}">${d.draft ? 'Taslak ' : ''}${d.tur}</span>${officialTag}
       </td>
       <td>
-        <div style="font-weight:600">${d.osym ? "🏛️ " : ""}${d.yayin} — ${d.ad} ${d.draft && owner ? `<button type="button" class="mini-action" style="margin-left:6px;padding:2px 7px;font-size:10.5px" onclick="deleteLocalDraft('${d.id}')">Sil</button>` : ""}</div>
+        <div style="font-weight:600">${escHtml(d.yayin)} — ${escHtml(d.ad)} ${d.draft && owner ? `<button type="button" class="mini-action" style="margin-left:6px;padding:2px 7px;font-size:10.5px" onclick="event.stopPropagation();deleteLocalDraft('${d.id}')">Sil</button>` : ""}</div>
         <div style="font-size:11px;color:var(--muted)">${d.ozet ? "Özet tablo (ders detayı yok)" : (d.tur === "TYT" ? `TR ${fmtNum(d.tr)} · SOS ${fmtNum(d.sos)} · MAT ${fmtNum(d.mat)} · FEN ${fmtNum(d.fen)}` : `MAT ${fmtNum(d.mat)} · FİZ ${fmtNum(d.fiz)} · KİM ${fmtNum(d.kim)} · BİY ${fmtNum(d.biy)}`)}</div>
       </td>
-      <td class="r num" style="font-weight:700">${fmtNum(d.toplam)}</td>
+      <td class="r num" style="font-weight:700;color:${lvl.color}">${fmtNum(d.toplam)}</td>
     </tr>
-  `).join("");
-}
-
-function setArchiveFilter(f) {
-  state.archiveFilter = f;
-  document.querySelectorAll("#archive-chips [data-af]").forEach(el => {
-    el.dataset.active = (el.dataset.af === f);
-  });
-  renderArchiveRows();
+  `;
+  }).join("");
 }
 
 function toggleArchiveSortNet() {
@@ -1485,13 +1665,70 @@ function toggleArchiveSortNet() {
   renderArchiveRows();
 }
 
-function renderOsymAndArchive() {
+function renderOsymAndArchive(mode) {
+  const m = mode || (state.view === "OSYM" ? "OSYM" : "ALL");
   const box = document.getElementById("view-osym");
   const yksOsym = DATA.osym_official.filter(o => o.group === "YKS");
   const kpssDhbt = DATA.osym_official.filter(o => o.group === "KPSS_DHBT");
   const owner = isOwner();
 
-  box.innerHTML = `
+  const tyt26 = DATA.exams.filter(e => e.tur === "TYT" && e.sezon === "2026-27");
+  const ayt26 = DATA.exams.filter(e => e.tur === "AYT" && e.sezon === "2026-27");
+  const tytAvg = avg(tyt26.map(e => e.toplam));
+  const aytAvg = avg(ayt26.map(e => e.toplam));
+  const tytLvl = getTargetLevel(tytAvg, DATA.targets.TYT);
+  const aytLvl = getTargetLevel(aytAvg, DATA.targets.AYT);
+
+  const overviewHtml = m === "ALL" ? `
+    <section class="grid-2">
+      <div class="card">
+        <div class="section-head" style="margin-bottom:8px">
+          <div>
+            <h2 class="section-title serif">TYT / MSÜ Trendi</h2>
+            <p class="section-sub num">26–27 Ort: <b style="color:${tytLvl.color}">${fmtNum(tytAvg)}</b> / ${fmtNum(DATA.targets.TYT)} (%${tytLvl.pct})</p>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" class="mini-action" onclick="openChartFullscreen('mini-tyt')" aria-label="TYT tam ekran grafik">⤢</button>
+            <button type="button" class="mini-action" onclick="setExamFilter('TYT')">Detay →</button>
+          </div>
+        </div>
+        <div class="mini-trend-wrap" onclick="openChartFullscreen('mini-tyt')" title="Tam ekran açmak için dokun">
+          ${renderMiniTrendSvg("TYT")}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head" style="margin-bottom:8px">
+          <div>
+            <h2 class="section-title serif">AYT Sayısal Trendi</h2>
+            <p class="section-sub num">26–27 Ort: <b style="color:${aytLvl.color}">${fmtNum(aytAvg)}</b> / ${fmtNum(DATA.targets.AYT)} (%${aytLvl.pct})</p>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" class="mini-action" onclick="openChartFullscreen('mini-ayt')" aria-label="AYT tam ekran grafik">⤢</button>
+            <button type="button" class="mini-action" onclick="setExamFilter('AYT')">Detay →</button>
+          </div>
+        </div>
+        <div class="mini-trend-wrap" onclick="openChartFullscreen('mini-ayt')" title="Tam ekran açmak için dokun">
+          ${renderMiniTrendSvg("AYT")}
+        </div>
+      </div>
+    </section>
+
+    <section class="card" style="padding:14px 16px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px">
+          <span style="font-size:12.5px;font-weight:700">🏛️ Resmî Sınavlar:</span>
+          <span class="tag official">YKS (${yksOsym.filter(o => /yks/i.test(o.category)).length})</span>
+          <span class="tag official">MSÜ (${yksOsym.filter(o => /msü/i.test(o.category)).length})</span>
+          ${owner && kpssDhbt.length ? `
+            <span class="tag official">KPSS (${kpssDhbt.filter(o => /kpss/i.test(o.category)).length})</span>
+            <span class="tag official">DHBT (${kpssDhbt.filter(o => /dhbt/i.test(o.category)).length})</span>
+          ` : ""}
+        </div>
+        <button type="button" class="mini-action" onclick="setExamFilter('OSYM')">Resmî Karneleri Gör →</button>
+      </div>
+    </section>
+  ` : `
     <section class="card">
       <div class="section-head">
         <div>
@@ -1504,13 +1741,13 @@ function renderOsymAndArchive() {
         ${yksOsym.map(o => `
           <div class="osym-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <span class="tag terra">${o.category}</span>
+              <span class="tag official">🏛️ ${escHtml(o.category)}</span>
               <span style="font-size:11.5px;color:var(--muted)" class="num">${o.date}</span>
             </div>
-            <div style="font-size:15.5px;font-weight:700">${o.title}</div>
-            <div style="font-size:13px;font-weight:700;color:var(--gold-strong)" class="num">${o.headline}</div>
-            <div style="font-size:12px;color:var(--fg-soft)" class="num">${o.details}</div>
-            <div style="font-size:11.5px;color:var(--muted)" class="num">${o.rank}</div>
+            <div style="font-size:15.5px;font-weight:700">${escHtml(o.title)}</div>
+            <div style="font-size:13px;font-weight:700;color:var(--gold-strong)" class="num">${escHtml(o.headline)}</div>
+            <div style="font-size:12px;color:var(--fg-soft)" class="num">${escHtml(o.details)}</div>
+            <div style="font-size:11.5px;color:var(--muted)" class="num">${escHtml(o.rank)}</div>
           </div>
         `).join("")}
       </div>
@@ -1523,55 +1760,224 @@ function renderOsymAndArchive() {
           <h2 class="section-title serif">KPSS & DHBT — Bağımsız Hafıza Grafiği (3 Sınav) 🔐</h2>
           <p class="section-sub">Yalnızca yönetici girişinde görünür · Paylaşım modunda gizlidir</p>
         </div>
-        <span class="tag gold">Özel</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="tag official">KPSS / DHBT</span>
+          <button type="button" class="mini-action fs-trigger" onclick="openChartFullscreen('kpss')" aria-label="KPSS grafiğini tam ekran aç">⤢ Tam Ekran</button>
+        </div>
       </div>
-      <div class="chart-scroll" style="margin-bottom:14px">
+      <div class="chart-scroll chart-tap-fs" data-fs-kind="kpss" id="kpss-svg-wrap" style="margin-bottom:14px">
         ${renderKpssDhbtChart(DATA.kpss_dhbt_chart)}
       </div>
       <div class="grid-2">
         ${kpssDhbt.map(o => `
           <div class="osym-card ${o.highlight ? 'highlight' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <span class="tag ${o.highlight ? 'gold' : ''}">${o.category}</span>
+              <span class="tag ${o.highlight ? 'gold' : 'official'}">${escHtml(o.category)}</span>
               <span style="font-size:11.5px;color:var(--muted)" class="num">${o.date}</span>
             </div>
-            <div style="font-size:15px;font-weight:700">${o.title}</div>
-            <div style="font-size:13px;font-weight:700;color:var(--gold-strong)" class="num">${o.headline}</div>
-            <div style="font-size:12px;color:var(--fg-soft)" class="num">${o.details}</div>
-            <div style="font-size:11.5px;color:var(--muted)" class="num">${o.rank}</div>
+            <div style="font-size:15px;font-weight:700">${escHtml(o.title)}</div>
+            <div style="font-size:13px;font-weight:700;color:var(--gold-strong)" class="num">${escHtml(o.headline)}</div>
+            <div style="font-size:12px;color:var(--fg-soft)" class="num">${escHtml(o.details)}</div>
+            <div style="font-size:11.5px;color:var(--muted)" class="num">${escHtml(o.rank)}</div>
           </div>
         `).join("")}
       </div>
     </section>
     ` : ""}
+  `;
 
+  box.innerHTML = `
+    ${overviewHtml}
     <section class="card">
       <div class="section-head">
         <div>
-          <h2 id="archive-title" class="section-title serif">Tüm YKS / MSÜ Sınav Arşivi</h2>
-          <p class="section-sub">Yayın, yıl, TYT/AYT veya ÖSYM diye filtrele${owner ? " · Tek tıkla yedek al" : ""}</p>
+          <h2 id="archive-title" class="section-title serif">${m === "OSYM" ? "Resmî ÖSYM YKS / MSÜ Kayıtları" : "Tüm Deneme Arşivi"}</h2>
+          <p class="section-sub">Satıra dokunarak ilgili grafiğe git${owner ? " · Tek tıkla yedek al" : ""}</p>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <button type="button" class="chip-btn" id="archive-sort-net" data-active="${state.archiveSortNet}" onclick="toggleArchiveSortNet()">Net ↓</button>
           ${owner ? `<button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV</button><button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON</button>` : ""}
-          <input class="search-box" type="search" placeholder="Örn: Özdebir, ÖSYM, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderArchiveRows()" />
+          <input class="search-box" type="search" placeholder="Örn: Özdebir, MSÜ, YKS, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderArchiveRows()" />
         </div>
-      </div>
-      <div class="chip-row" id="archive-chips" style="margin-bottom:10px">
-        <button type="button" class="chip-btn" data-af="ALL" data-active="${state.archiveFilter==='ALL'}" onclick="setArchiveFilter('ALL')">Tümü</button>
-        <button type="button" class="chip-btn" data-af="TYT" data-active="${state.archiveFilter==='TYT'}" onclick="setArchiveFilter('TYT')">TYT / MSÜ</button>
-        <button type="button" class="chip-btn" data-af="AYT" data-active="${state.archiveFilter==='AYT'}" onclick="setArchiveFilter('AYT')">AYT Sayısal</button>
-        <button type="button" class="chip-btn" data-af="OSYM" data-active="${state.archiveFilter==='OSYM'}" onclick="setArchiveFilter('OSYM')">Resmî ÖSYM</button>
-        <button type="button" class="chip-btn" id="archive-sort-net" data-active="${state.archiveSortNet}" onclick="toggleArchiveSortNet()">Net ↓</button>
       </div>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Tarih</th><th>Tür</th><th>Sınav</th><th class="r">Toplam</th></tr></thead>
+          <thead><tr><th>Tarih</th><th>Tür / Etiket</th><th>Sınav</th><th class="r">Toplam</th></tr></thead>
           <tbody id="archive-tbody"></tbody>
         </table>
       </div>
     </section>
   `;
   renderArchiveRows();
+}
+
+// --- Fullscreen Rotatable Chart Viewer ---
+let chartFsRotated = false;
+let chartFsBound = false;
+
+function initChartTapFullscreen() {
+  if (chartFsBound) return;
+  chartFsBound = true;
+  document.addEventListener("click", (e) => {
+    const scroller = e.target.closest(".chart-tap-fs");
+    if (!scroller) return;
+    // Let direct data-point taps inspect without forcing fullscreen; tapping chart area/background or KPSS chart opens fullscreen
+    const kind = scroller.dataset.fsKind;
+    if (kind !== "kpss" && (e.target.closest("g[data-eid]") || e.target.closest("rect[data-subcol]"))) return;
+    openChartFullscreen(kind);
+  });
+  document.addEventListener("dblclick", (e) => {
+    const scroller = e.target.closest(".chart-tap-fs");
+    if (!scroller) return;
+    openChartFullscreen(scroller.dataset.fsKind);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeChartFullscreen();
+  });
+}
+
+function showChartFsInfo(d, mode, series) {
+  const info = document.getElementById("chart-fs-info");
+  if (!info || !d) return;
+  info.classList.remove("hidden");
+  if (mode === "sub" && series) {
+    info.innerHTML = `
+      <div style="min-width:0">
+        <b>${d.osym ? "🏛️ " : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</b>
+        <span style="color:var(--muted);margin-left:6px" class="num">${d.tarih} · Toplam ${fmtNum(d.toplam)} net</span>
+      </div>
+      <div class="sub-inspect-vals num">
+        ${series.map(s => `<span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${s.c};margin-right:3px"></span>${s.l} ${fmtNum(d[s.k])}</span>`).join("")}
+      </div>
+    `;
+  } else {
+    const lvl = getTargetLevel(d.toplam, DATA.targets[d.tur]);
+    info.innerHTML = `
+      <div style="min-width:0">
+        <b>${d.osym ? `🏛️ ${getOfficialBadgeLabel(d)} · ` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</b>
+        <div style="font-size:11.5px;color:var(--muted)" class="num">${d.tarih} · ${d.sezon} · ${formatExamBreakdownHtml(d)}</div>
+      </div>
+      <div class="num" style="font-size:18px;font-weight:800;color:${lvl.color};white-space:nowrap">${fmtNum(d.toplam)} net <span style="font-size:11px;font-weight:700">(%${lvl.pct})</span></div>
+    `;
+  }
+}
+
+function openChartFullscreen(kind) {
+  const overlay = document.getElementById("chart-fs");
+  const titleEl = document.getElementById("chart-fs-title");
+  const subEl = document.getElementById("chart-fs-sub");
+  const legEl = document.getElementById("chart-fs-legend");
+  const stage = document.getElementById("chart-fs-stage");
+  const info = document.getElementById("chart-fs-info");
+  if (!overlay || !stage || !DATA) return;
+
+  chartFsRotated = false;
+  overlay.classList.remove("fs-rotated");
+  const rotBtn = document.getElementById("chart-fs-rotate-btn");
+  if (rotBtn) rotBtn.textContent = "⟳ Yatay Çevir";
+  if (info) { info.classList.add("hidden"); info.innerHTML = ""; }
+  legEl.innerHTML = "";
+
+  const targetLegendHtml = `
+    <span class="leg-item"><span class="dot" style="background:var(--lvl-good)"></span>Yakın (≥%90)</span>
+    <span class="leg-item"><span class="dot" style="background:var(--lvl-mid-bar)"></span>Orta (%75–89)</span>
+    <span class="leg-item"><span class="dot" style="background:var(--lvl-bad)"></span>Uzak (&lt;%75)</span>
+    <span class="leg-item"><span class="diamond"></span>Resmî ÖSYM</span>
+    <span class="leg-item"><span class="dash-line"></span>Hedef</span>
+  `;
+
+  if (kind === "timeline" || kind === "mini-tyt" || kind === "mini-ayt") {
+    const tur = kind === "mini-tyt" ? "TYT" : (kind === "mini-ayt" ? "AYT" : (state.view === "AYT" ? "AYT" : "TYT"));
+    const list = kind === "timeline" ? getFiltered(tur) : DATA.exams.filter(e => e.tur === tur);
+    if (!list.length) return;
+    titleEl.textContent = `${tur === "TYT" ? "TYT / MSÜ (120 Soru)" : "AYT Sayısal (80 Soru)"} Zaman Çizgisi`;
+    subEl.textContent = "Noktaya dokunarak detayı gör · Sağa-sola kaydırabilir veya yatay çevirebilirsin";
+    legEl.innerHTML = targetLegendHtml;
+    const sel = list.find(x => x.id === state.selectedId) || list[list.length - 1];
+    stage.innerHTML = buildTimelineSvg(tur, list, sel.id);
+    showChartFsInfo(sel, "timeline");
+    stage.querySelectorAll("g[data-eid]").forEach(g => {
+      const pick = () => {
+        const found = list.find(x => x.id === g.dataset.eid);
+        if (found) showChartFsInfo(found, "timeline");
+      };
+      g.addEventListener("pointerdown", pick);
+      g.addEventListener("click", pick);
+    });
+    requestAnimationFrame(() => { stage.scrollLeft = stage.scrollWidth; });
+  } else if (kind === "sub") {
+    const tur = state.view === "AYT" ? "AYT" : "TYT";
+    const srcSvg = document.querySelector("#sub-svg svg");
+    if (!srcSvg) return;
+    const list = getFiltered(tur).filter(d => !d.ozet);
+    const series = getSubSeries(tur);
+    titleEl.textContent = `${tur} Ders Gelişim Eğrileri`;
+    subEl.textContent = "Bir sınav sütununa dokunarak ders netlerini gör";
+    legEl.innerHTML = series.map(s => `<span class="leg-item"><span class="dot" style="background:${s.c}"></span>${s.l}</span>`).join("");
+    stage.innerHTML = "";
+    const clone = srcSvg.cloneNode(true);
+    clone.style.minWidth = "560px";
+    stage.appendChild(clone);
+    const sel = list.find(x => x.id === state.subSelectedId) || list[list.length - 1];
+    if (sel) showChartFsInfo(sel, "sub", series);
+    clone.querySelectorAll("rect[data-subcol]").forEach(r => {
+      const pick = () => {
+        const found = list.find(x => x.id === r.dataset.subcol);
+        if (found) showChartFsInfo(found, "sub", series);
+      };
+      r.addEventListener("pointerdown", pick);
+      r.addEventListener("click", pick);
+    });
+  } else if (kind === "kpss") {
+    const srcSvg = document.querySelector("#kpss-svg-wrap svg");
+    if (!srcSvg) return;
+    titleEl.textContent = "KPSS & DHBT Puan Grafiği";
+    subEl.textContent = "Bağımsız resmî sınav sonuçları";
+    stage.innerHTML = "";
+    const clone = srcSvg.cloneNode(true);
+    clone.style.maxWidth = "none";
+    clone.style.minWidth = "620px";
+    stage.appendChild(clone);
+  } else {
+    return;
+  }
+
+  overlay.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  tapHaptic(8);
+}
+
+async function toggleChartFsRotate() {
+  const overlay = document.getElementById("chart-fs");
+  const btn = document.getElementById("chart-fs-rotate-btn");
+  if (!overlay) return;
+  chartFsRotated = !chartFsRotated;
+  tapHaptic(8);
+  // Try native Screen Orientation API first; always apply CSS rotation fallback when portrait viewport
+  try {
+    if (chartFsRotated && screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock("landscape");
+      overlay.classList.remove("fs-rotated");
+      if (btn) btn.textContent = "⟳ Dikey Dön";
+      return;
+    } else if (!chartFsRotated && screen.orientation && screen.orientation.unlock) {
+      screen.orientation.unlock();
+    }
+  } catch (_) {
+    // Fallback to CSS 90deg landscape rotation (works on iOS Safari, iPad & desktop)
+  }
+  overlay.classList.toggle("fs-rotated", chartFsRotated);
+  if (btn) btn.textContent = chartFsRotated ? "⟳ Dikey Dön" : "⟳ Yatay Çevir";
+}
+
+function closeChartFullscreen() {
+  const overlay = document.getElementById("chart-fs");
+  if (!overlay || overlay.classList.contains("hidden")) return;
+  overlay.classList.add("hidden");
+  overlay.classList.remove("fs-rotated");
+  chartFsRotated = false;
+  document.body.style.overflow = "";
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
 }
 
 // --- Features #1 (D/Y Auto-Net), #2 (Branch Exams), #5 (Error Tag Analytics) + Mobile Quick Entry ---
@@ -1672,7 +2078,7 @@ function renderErrorAnalytics(tur) {
         <h2 class="section-title serif">🔍 Hata Etiketi Mini Analizi (${tur}) 🔐</h2>
         <p class="section-sub">${taggedExamCount ? `${taggedExamCount} etiketli sınav/branş kaydından net kaybı dağılımı` : "Grafikte herhangi bir denemeye dokunup alttaki hata etiketlerini işaretle"}</p>
       </div>
-      ${taggedExamCount ? `<span class="tag terra">${taggedExamCount} kayıt</span>` : `<span class="tag">Hazır</span>`}
+      ${taggedExamCount ? `<span class="tag gold">${taggedExamCount} kayıt</span>` : `<span class="tag">Hazır</span>`}
     </div>
     ${!taggedExamCount ? `
       <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
@@ -1686,7 +2092,7 @@ function renderErrorAnalytics(tur) {
               <span><b>${r.icon} ${r.label}</b></span>
               <span class="num"><b>${r.count}</b> kez <span style="color:var(--muted)">(%${r.pct})</span></span>
             </div>
-            <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${r.pct}%;background:${r.id === top.id ? 'var(--terra)' : 'var(--c1)'}"></div></div>
+            <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${r.pct}%;background:${r.id === top.id ? 'var(--s2)' : 'var(--s1)'}"></div></div>
           </div>
         `).join("")}
       </div>
@@ -1750,6 +2156,8 @@ function renderBranchSection(tur) {
 
   const subjectName = key => (BRANCH_SUBJECTS.find(s => s.key === key)?.label || key).replace(/^(TYT|AYT)\s+/, "");
   const errMap = loadErrorTagsMap();
+  const tgtRatio = DATA.targets[tur] / (tur === "TYT" ? 120 : 80);
+  const bestLvl = best ? getTargetLevel(best.net, best.soru * tgtRatio) : null;
 
   host.innerHTML = `
     <div class="section-head">
@@ -1786,7 +2194,7 @@ function renderBranchSection(tur) {
         </div>
         <div class="kpi-mini">
           <div class="kpi-mini-label">En Yüksek</div>
-          <div class="kpi-mini-val num" style="color:var(--sage)">${best ? fmtNum(best.net) + "/" + best.soru : "—"}</div>
+          <div class="kpi-mini-val num" style="color:${bestLvl ? bestLvl.color : 'var(--fg)'}">${best ? fmtNum(best.net) + "/" + best.soru : "—"}</div>
           <div class="kpi-mini-sub">${best ? escHtml(best.yayin) : "—"}</div>
         </div>
         <div class="kpi-mini">
@@ -1799,6 +2207,7 @@ function renderBranchSection(tur) {
       <div class="branch-list">
         ${filtered.slice(0, 20).map(b => {
           const pct = b.soru > 0 ? Math.max(0, Math.min(100, Math.round((b.net / b.soru) * 100))) : 0;
+          const bLvl = getTargetLevel(b.net, b.soru * tgtRatio);
           const bTags = (errMap[b.id] || b.tags || []);
           const dyTxt = (b.dogru !== null && b.dogru !== undefined) ? ` · ${b.dogru}D ${b.yanlis ?? 0}Y` : "";
           return `
@@ -1817,12 +2226,12 @@ function renderBranchSection(tur) {
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px">
-                  <div class="branch-net num">${fmtNum(b.net)} <span style="font-size:11.5px;color:var(--muted);font-weight:600">/ ${b.soru} (%${pct})</span></div>
+                  <div class="branch-net num" style="color:${bLvl.color}">${fmtNum(b.net)} <span style="font-size:11.5px;color:var(--muted);font-weight:600">/ ${b.soru} (%${pct})</span></div>
                   ${b.local ? `<button type="button" class="mini-action" style="padding:3px 8px;font-size:10.5px" onclick="deleteLocalBranch('${b.id}')">Sil</button>` : ""}
                 </div>
               </div>
-              <div class="sbar-bg"><div class="sbar-fill-new" style="width:${pct}%"></div></div>
-              ${bTags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap">${bTags.map(tid => { const td = ERROR_TAGS.find(x => x.id === tid); return td ? `<span class="tag terra" style="font-size:10.5px;padding:2px 8px">${td.icon} ${td.label}</span>` : ""; }).join("")}</div>` : ""}
+              <div class="sbar-bg"><div class="sbar-fill-new" style="width:${pct}%;background:${bLvl.bar}"></div></div>
+              ${bTags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap">${bTags.map(tid => { const td = ERROR_TAGS.find(x => x.id === tid); return td ? `<span class="tag" style="font-size:10.5px;padding:2px 8px">${td.icon} ${td.label}</span>` : ""; }).join("")}</div>` : ""}
             </div>
           `;
         }).join("")}
@@ -2444,8 +2853,8 @@ function render() {
         .then(() => { if (state.view === "STUDY" && typeof renderStudy === "function") renderStudy(); })
         .catch(() => { if (vst) vst.innerHTML = `<section class="card" style="text-align:center;padding:24px;color:var(--terra)">Çalışma modülü yüklenemedi. İnternet bağlantını kontrol et.</section>`; });
     }
-  } else if (state.view === "OSYM") {
-    renderOsymAndArchive();
+  } else if (state.view === "ALL" || state.view === "OSYM") {
+    renderOsymAndArchive(state.view);
   }
 }
 
