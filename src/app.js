@@ -185,7 +185,7 @@ function isOwner() { return isRealOwner() && !sharePreview; }
 function toggleSharePreview(forceVal) {
   if (!isRealOwner()) return;
   sharePreview = (typeof forceVal === "boolean") ? forceVal : !sharePreview;
-  if (sharePreview && (state.view === "CARDS" || state.view === "SIM")) state.view = "HUB";
+  if (sharePreview && (state.view === "CARDS" || state.view === "SIM" || state.view === "STUDY")) state.view = "HUB";
   const drawer = document.getElementById("theme-drawer");
   if (drawer) drawer.classList.add("hidden");
   applyRoleUI();
@@ -574,7 +574,7 @@ function bootDashboard() {
 }
 
 function setView(v) {
-  if ((v === "CARDS" || v === "SIM") && !isOwner()) v = "HUB";
+  if ((v === "CARDS" || v === "SIM" || v === "STUDY") && !isOwner()) v = "HUB";
   const changed = state.view !== v;
   state.view = v;
   state.selectedId = null;
@@ -590,10 +590,11 @@ function setView(v) {
     AYT: document.getElementById("view-charts"),
     CARDS: document.getElementById("view-cards"),
     SIM: document.getElementById("view-sim"),
+    STUDY: document.getElementById("view-study"),
     OSYM: document.getElementById("view-osym")
   };
   const activeEl = map[v];
-  [map.HUB, map.TYT, map.CARDS, map.SIM, map.OSYM].forEach(el => {
+  [map.HUB, map.TYT, map.CARDS, map.SIM, map.STUDY, map.OSYM].forEach(el => {
     if (!el) return;
     el.classList.toggle("hidden", el !== activeEl);
     el.classList.remove("view-enter");
@@ -891,6 +892,17 @@ function renderHub() {
 
       ${owner ? `
         <div class="hub-pills">
+          <button class="hub-pill featured" onclick="setView('STUDY')">
+            <div class="hub-pill-left">
+              <div class="hub-icon">⏱️</div>
+              <div style="min-width:0">
+                <div class="hub-title">Odak Sayacı, Isı Tablosu & Müfredat</div>
+                <div class="hub-desc">Kronometre · 8 haftalık çalışma ısısı · konu halkaları</div>
+              </div>
+            </div>
+            <span class="hub-arrow">↗</span>
+          </button>
+
           <button class="hub-pill featured" onclick="setView('SIM')">
             <div class="hub-pill-left">
               <div class="hub-icon">🩺</div>
@@ -2216,6 +2228,10 @@ function exportCSV() {
 function exportJSON() {
   if (!DATA || !isOwner()) return;
   const day = new Date().toISOString().slice(0, 10);
+  let studySessions = [];
+  let curriculum = {};
+  try { studySessions = JSON.parse(localStorage.getItem("yks_study_sessions_v1") || "[]"); } catch (_) {}
+  try { curriculum = JSON.parse(localStorage.getItem("yks_study_curriculum_v1") || "{}"); } catch (_) {}
   const out = {
     exported_at: new Date().toISOString(),
     profile: DATA.profile,
@@ -2223,7 +2239,9 @@ function exportJSON() {
     osym_official: DATA.osym_official,
     exams: DATA.exams,
     branch_exams: getAllBranches(),
-    error_tags: loadErrorTagsMap()
+    error_tags: loadErrorTagsMap(),
+    study_sessions: studySessions,
+    curriculum
   };
   triggerDownload(`yks-deneme-yedek-${day}.json`, JSON.stringify(out, null, 2), "application/json;charset=utf-8");
 }
@@ -2245,12 +2263,13 @@ function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-// --- Lazy-Load Module Engine (Loads cards.min.js / sim.min.js on demand) ---
+// --- Lazy-Load Module Engine (Loads cards.min.js / sim.min.js / study.min.js on demand) ---
 const __loadedMods = new Set();
 const __loadingMods = new Map();
 function ensureModule(name, src) {
   if (name === "cards" && typeof renderCards === "function") return Promise.resolve();
   if (name === "sim" && typeof renderSim === "function") return Promise.resolve();
+  if (name === "study" && typeof renderStudy === "function") return Promise.resolve();
   if (__loadedMods.has(name)) return Promise.resolve();
   if (__loadingMods.has(name)) return __loadingMods.get(name);
   const p = new Promise((resolve, reject) => {
@@ -2414,6 +2433,16 @@ function render() {
       ensureModule("sim", "./sim.min.js")
         .then(() => { if (state.view === "SIM" && typeof renderSim === "function") renderSim(); })
         .catch(() => { if (vs) vs.innerHTML = `<section class="card" style="text-align:center;padding:24px;color:var(--terra)">Simülatör modülü yüklenemedi. İnternet bağlantını kontrol et.</section>`; });
+    }
+  } else if (state.view === "STUDY") {
+    if (typeof renderStudy === "function") {
+      renderStudy();
+    } else {
+      const vst = document.getElementById("view-study");
+      if (vst) vst.innerHTML = `<section class="card" style="text-align:center;padding:32px;color:var(--muted)">⏱️ Çalışma & Müfredat modülü yükleniyor...</section>`;
+      ensureModule("study", "./study.min.js")
+        .then(() => { if (state.view === "STUDY" && typeof renderStudy === "function") renderStudy(); })
+        .catch(() => { if (vst) vst.innerHTML = `<section class="card" style="text-align:center;padding:24px;color:var(--terra)">Çalışma modülü yüklenemedi. İnternet bağlantını kontrol et.</section>`; });
     }
   } else if (state.view === "OSYM") {
     renderOsymAndArchive();
