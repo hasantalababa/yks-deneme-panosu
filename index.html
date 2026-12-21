@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Scheherazade+New:wght@400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.min.css" />
 </head>
 <body>
@@ -62,8 +62,6 @@
         <button class="icon-btn owner-only" id="add-btn" onclick="openQuickAdd()" title="Hızlı Deneme Ekle" aria-label="Hızlı Deneme Ekle" style="background:var(--gold);color:var(--gold-fg);border-color:transparent;font-weight:700;font-size:19px">+</button>
         <button class="icon-btn owner-only cloud-icon-btn" id="cloud-btn" onclick="openCloudModal()" title="Bulut Senkron (Doğrudan Sisteme İşle)" aria-label="Bulut Senkron">☁️<span id="cloud-dot" class="cloud-dot"></span></button>
         <button class="icon-btn" id="palette-btn" onclick="toggleThemeDrawer()" title="Temalar ve Araçlar" aria-label="Temalar ve Araçlar">🎨</button>
-        <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Açık / Koyu" aria-label="Açık / Koyu">◐</button>
-        <button class="icon-btn hidden" id="lock-btn" onclick="lockApp()" title="Panoyu kilitle" aria-label="Panoyu kilitle">🔒</button>
       </div>
     </header>
 
@@ -101,6 +99,7 @@
           <button type="button" class="mini-action owner-only" onclick="exportJSON()">⬇ JSON</button>
           <button type="button" class="mini-action" onclick="checkForUpdatesNow()">Güncelle</button>
           <button type="button" class="mini-action" onclick="resetAppCache()">Önbelleği Sıfırla</button>
+          <button type="button" class="mini-action" id="lock-btn" onclick="lockApp()">🔒 Kilitle</button>
         </div>
       </div>
     </div>
@@ -147,9 +146,9 @@
           <div class="section-head">
             <div>
               <h2 id="timeline-title" class="section-title serif">Zaman Çizgisi</h2>
-              <p class="section-sub">Noktaya dokun: detay · Grafiğe veya ⤢ butonuna dokun: tam ekran</p>
+              <p class="section-sub">Noktaya dokun: detay · Grafiğe veya Büyüt butonuna dokun: tam ekran</p>
             </div>
-            <button type="button" class="mini-action fs-trigger" onclick="openChartFullscreen('timeline')" aria-label="Tam ekran grafik">⤢ Tam Ekran</button>
+            <button type="button" class="mini-action fs-trigger" onclick="openChartFullscreen('timeline')" aria-label="Tam ekran grafik"><svg class="fs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Tam Ekran</span></button>
           </div>
           <div class="legend" style="margin-bottom:10px">
             <span class="leg-item"><span class="dot" style="background:var(--lvl-good)"></span>Yakın (≥%90)</span>
@@ -185,7 +184,7 @@
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 <div id="sub-legend" class="legend"></div>
-                <button type="button" class="mini-action fs-trigger" onclick="openChartFullscreen('sub')" aria-label="Tam ekran ders grafiği">⤢</button>
+                <button type="button" class="mini-action fs-trigger fs-icon-only" onclick="openChartFullscreen('sub')" title="Tam ekran aç" aria-label="Tam ekran ders grafiği"><svg class="fs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
               </div>
             </div>
             <div class="chart-scroll chart-tap-fs" data-fs-kind="sub"><div id="sub-svg"></div></div>
