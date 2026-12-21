@@ -60,6 +60,7 @@
       </div>
       <div class="top-actions">
         <button class="icon-btn owner-only" id="add-btn" onclick="openQuickAdd()" title="Hızlı Deneme Ekle" aria-label="Hızlı Deneme Ekle" style="background:var(--gold);color:var(--gold-fg);border-color:transparent;font-weight:700;font-size:19px">+</button>
+        <button class="icon-btn owner-only cloud-icon-btn" id="cloud-btn" onclick="openCloudModal()" title="Bulut Senkron (Doğrudan Sisteme İşle)" aria-label="Bulut Senkron">☁️<span id="cloud-dot" class="cloud-dot"></span></button>
         <button class="icon-btn" id="palette-btn" onclick="toggleThemeDrawer()" title="Temalar ve Araçlar" aria-label="Temalar ve Araçlar">🎨</button>
         <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" title="Açık / Koyu" aria-label="Açık / Koyu">◐</button>
         <button class="icon-btn hidden" id="lock-btn" onclick="lockApp()" title="Panoyu kilitle" aria-label="Panoyu kilitle">🔒</button>
@@ -92,6 +93,7 @@
       <div class="drawer-tools">
         <span id="build-badge">Durum: Çevrimiçi</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="mini-action owner-only" id="drawer-cloud-btn" onclick="openCloudModal()">☁️ Bulut Senkron</button>
           <button type="button" class="mini-action real-owner-only" id="preview-toggle-btn" onclick="toggleSharePreview()">👁 Paylaşım Önizle</button>
           <button type="button" class="mini-action owner-only" onclick="copyShareLink(this)">🔗 Paylaşım Linki</button>
           <button type="button" class="mini-action" onclick="printReport()">🖨️ PDF Rapor</button>
@@ -191,10 +193,23 @@
           </div>
         </section>
 
-        <section class="card">
-          <div class="section-head">
-            <h2 id="subtable-title" class="section-title serif">Sınav Listesi</h2>
-            <div class="tbl-tools" style="margin-bottom:0">
+        <!-- Owner-Only Feature #2: Branch Exam Tracker & Per-Series Progress Charts (Strictly Separate from General Timelines) -->
+        <section id="branch-section" class="card owner-only"></section>
+
+        <!-- Owner-Only Feature #5: Error Tag Mini Analytics -->
+        <section id="error-analytics-section" class="card owner-only"></section>
+
+        <!-- Collapsible General Exam List (Closed by Default) -->
+        <section class="card collapsible-card" id="subtable-card">
+          <button type="button" class="collapse-head" id="subtable-toggle" aria-expanded="false" onclick="toggleSubTableOpen()">
+            <div style="min-width:0;text-align:left">
+              <h2 id="subtable-title" class="section-title serif">Genel Denemeler</h2>
+              <p id="subtable-summary" class="section-sub">Tüm listeyi görmek için dokun</p>
+            </div>
+            <span class="collapse-pill" id="subtable-toggle-pill">Listeyi Aç <span class="chev">▾</span></span>
+          </button>
+          <div id="subtable-collapse" class="collapse-body hidden">
+            <div class="tbl-tools" style="margin-bottom:10px">
               <div class="chip-row" id="subtable-chips">
                 <button type="button" class="chip-btn" data-tfilter="ALL" data-active="true" onclick="setTableFilter('ALL')">Tümü</button>
                 <button type="button" class="chip-btn" data-tfilter="DETAIL" data-active="false" onclick="setTableFilter('DETAIL')">Detaylı</button>
@@ -203,20 +218,14 @@
               </div>
               <input id="subtable-search" class="search-box" type="search" placeholder="Yayın, ad, tarih ara..." oninput="state.tableSearch=this.value;renderSubTable(state.view)" />
             </div>
-          </div>
-          <div class="tbl-wrap">
-            <table>
-              <thead id="subtable-head"></thead>
-              <tbody id="subtable-body"></tbody>
-            </table>
+            <div class="tbl-wrap">
+              <table>
+                <thead id="subtable-head"></thead>
+                <tbody id="subtable-body"></tbody>
+              </table>
+            </div>
           </div>
         </section>
-
-        <!-- Owner-Only Feature #2: Branch Exam Tracker (Strictly Separate from General Timelines) -->
-        <section id="branch-section" class="card owner-only"></section>
-
-        <!-- Owner-Only Feature #5: Error Tag Mini Analytics -->
-        <section id="error-analytics-section" class="card owner-only"></section>
       </div>
 
       <!-- Subview: Tümü Overview & Resmî ÖSYM + Archive -->
@@ -255,16 +264,18 @@
     </button>
   </nav>
 
-  <!-- Quick Mobile Exam Entry Modal (Supports Net, D/Y Auto-Calc, Branch Exams, Error Tags) -->
+  <!-- Quick Mobile Exam Entry Modal (Supports Net, D/Y Auto-Calc, Branch Series, Error Tags, Direct Cloud Sync) -->
   <div id="quick-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeQuickAdd()">
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="quick-title">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div>
           <h2 id="quick-title" class="section-title serif">Hızlı Deneme Girişi</h2>
-          <p class="section-sub">Cihazda anlık gör · Net veya D/Y hesapla · Sohbete kopyala</p>
+          <p id="quick-sync-sub" class="section-sub">Net veya D/Y gir · Bulut bağlıysa direkt sisteme işlenir</p>
         </div>
         <button type="button" class="icon-btn" onclick="closeQuickAdd()" aria-label="Kapat">✕</button>
       </div>
+
+      <div id="quick-cloud-banner" class="cloud-mini-bar hidden"></div>
 
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
         <div class="seg-group" style="width:fit-content">
@@ -289,11 +300,16 @@
         </div>
       </div>
 
-      <!-- Branch-Only Subject + Question Count + Duration Row -->
-      <div id="q-branch-box" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+      <!-- Branch-Only Subject + Series / Topic Group + Question Count + Duration -->
+      <div id="q-branch-box" class="branch-form-box hidden">
         <div class="f-group">
           <label class="f-label" for="q-brans-ders">Branş Dersi</label>
           <select id="q-brans-ders" class="f-input" onchange="onBranchSubjectChange()"></select>
+        </div>
+        <div class="f-group">
+          <label class="f-label" for="q-brans-seri">Branş Serisi / Konu Grubu <span style="font-weight:500;color:var(--muted)">(her seri ayrı grafik açar)</span></label>
+          <input id="q-brans-seri" class="f-input" type="text" placeholder="Örn: İlk 12 Konu, Problemler, Paragraf, Genel..." oninput="syncBranchSeriesChipHighlight()" />
+          <div id="q-brans-seri-chips" class="chip-row" style="margin-top:4px"></div>
         </div>
         <div class="field-grid">
           <div class="f-group">
@@ -309,7 +325,7 @@
 
       <div class="f-group">
         <label class="f-label" for="q-ad">Deneme Adı</label>
-        <input id="q-ad" class="f-input" type="text" placeholder="Örn: TG-3 Deneme veya Deneme-4" />
+        <input id="q-ad" class="f-input" type="text" placeholder="Örn: Deneme-1, TG-3..." />
       </div>
 
       <div id="q-subjects" class="field-grid"></div>
@@ -337,10 +353,26 @@
       </div>
 
       <div class="modal-actions">
-        <button type="button" class="btn-primary" id="q-save-btn" onclick="saveQuickDraft()">Grafikte Gör (Taslak)</button>
+        <button type="button" class="btn-primary" id="q-save-btn" onclick="saveQuickDraft()">Kaydet & Sisteme İşle</button>
         <button type="button" class="btn-secondary" onclick="copyQuickForChat()">📋 Sohbete Kopyala</button>
       </div>
       <div id="quick-status" class="quick-status"></div>
+    </div>
+  </div>
+
+  <!-- Owner-Only Direct Cloud Sync Modal (Zero-Server Encrypted GitHub Sync) -->
+  <div id="cloud-modal" class="modal-backdrop hidden" onclick="if(event.target===this)closeCloudModal()">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="cloud-modal-title">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div>
+          <h2 id="cloud-modal-title" class="section-title serif">☁️ Doğrudan Bulut Senkronu</h2>
+          <p class="section-sub">Her yönetici cihazından eklenen deneme ve branşlar şifreli olarak sisteme işlenir ($0)</p>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeCloudModal()" aria-label="Kapat">✕</button>
+      </div>
+
+      <div id="cloud-modal-body" class="stack" style="gap:10px"></div>
+      <div id="cloud-modal-status" class="quick-status"></div>
     </div>
   </div>
 

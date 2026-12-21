@@ -17,6 +17,9 @@ const FC_PROGRESS_KEY = "yks_flashcard_progress_v1";
 const TARGETS_KEY = "yks_pano_targets_v1";
 const BRANCH_KEY = "yks_pano_branch_v1";
 const ERROR_TAGS_KEY = "yks_pano_error_tags_v1";
+const GH_TOKEN_KEY = "yks_pano_gh_pat_v1";
+const CLOUD_META_KEY = "yks_pano_cloud_meta_v1";
+let cloudSyncing = false;
 let lastTimelineSig = "";
 let lastSubSig = "";
 function resetChartMemo() { lastTimelineSig = ""; lastSubSig = ""; }
@@ -24,7 +27,9 @@ function tapHaptic(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8)
 let state = {
   view: "HUB", lastExamView: "ALL", season: "ALL", asc: true, selectedId: null, subSelectedId: null,
   search: "", tableSearch: "", tableFilter: "ALL", tableSortNet: false,
-  archiveFilter: "ALL", archiveSortNet: false, branchFilter: "ALL",
+  subTableOpen: false, archiveOpen: false,
+  archiveFilter: "ALL", archiveSortNet: false,
+  branchFilter: "ALL", branchSelectedId: null, branchListExpanded: false,
   fcSubject: "ALL", fcOnlyPending: true, fcSearch: "", fcIndex: 0, fcRevealed: false, fcOrder: null
 };
 
@@ -112,8 +117,17 @@ async function resetAppCache() {
   location.reload();
 }
 
-window.addEventListener("online", syncNetworkBadge);
-window.addEventListener("offline", syncNetworkBadge);
+window.addEventListener("online", () => {
+  syncNetworkBadge();
+  if (typeof updateCloudUI === "function") updateCloudUI();
+  if (typeof flushPendingToCloud === "function" && isRealOwner() && hasCloudSync() && getPendingSyncCount() > 0) {
+    flushPendingToCloud({ silent: true }).catch(() => {});
+  }
+});
+window.addEventListener("offline", () => {
+  syncNetworkBadge();
+  if (typeof updateCloudUI === "function") updateCloudUI();
+});
 window.addEventListener("error", () => {
   const eb = document.getElementById("error-bar");
   if (eb) eb.classList.remove("hidden");
@@ -181,12 +195,26 @@ function toggleThemeDrawer() {
   syncThemeUI();
 }
 
-// AES-256-GCM Decryption (Web Crypto API)
+// AES-256-GCM Encryption & Decryption (Web Crypto API)
 function b64ToBytes(b64) {
-  const bin = atob(b64);
+  const bin = atob(String(b64).replace(/\s+/g, ""));
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
+}
+function bytesToB64(bytes) {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+function utf8ToB64(str) {
+  return bytesToB64(new TextEncoder().encode(str));
+}
+function b64ToUtf8(b64) {
+  return new TextDecoder().decode(b64ToBytes(b64));
 }
 async function decryptBundle(bundle, passphrase) {
   const enc = new TextEncoder();
@@ -203,6 +231,38 @@ async function decryptBundle(bundle, passphrase) {
   );
   const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
   return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+async function encryptBundle(payloadObj, passphrase) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const iterations = 250000;
+  const keyMat = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    keyMat,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+  const plainJson = JSON.stringify(payloadObj);
+  const ctBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(plainJson));
+  const bundle = {
+    v: 1,
+    role_hint: payloadObj.role,
+    build_id: payloadObj.build_id,
+    alg: "AES-256-GCM",
+    kdf: "PBKDF2-SHA256",
+    iterations,
+    salt: bytesToB64(salt),
+    iv: bytesToB64(iv),
+    ciphertext: bytesToB64(new Uint8Array(ctBuf))
+  };
+  const check = await decryptBundle(bundle, passphrase);
+  if (!check || check.role !== payloadObj.role || (check.exams || []).length !== (payloadObj.exams || []).length) {
+    throw new Error("Şifreleme doğrulama hatası!");
+  }
+  return { plainJson, bundle };
 }
 
 const SHARE_STORAGE_KEY = "yks_pano_share_key_v1";
@@ -236,16 +296,48 @@ function applyRoleUI() {
       ? `${DATA.profile.owner} · ${DATA.profile.goal} · OBP ${DATA.profile.obp}`
       : `${DATA.profile.owner} · Hedef: Tıp (Sayısal)`;
   }
+  if (typeof updateCloudUI === "function") updateCloudUI();
   requestAnimationFrame(() => syncMobileNavIndicator(true));
 }
 
+async function fetchLatestOwnerBundleFromApi() {
+  const token = (localStorage.getItem(GH_TOKEN_KEY) || "").trim();
+  if (!token || navigator.onLine === false) return null;
+  let meta = null;
+  try { meta = JSON.parse(localStorage.getItem(CLOUD_META_KEY) || "null"); } catch (_) {}
+  if (!meta || !meta.app_repo) return null;
+  const branch = meta.branch || "main";
+  const url = `https://api.github.com/repos/${meta.app_repo}/contents/data.enc.json?ref=${encodeURIComponent(branch)}&_=${Date.now()}`;
+  const res = await fetch(url, {
+    headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" },
+    cache: "no-store"
+  });
+  if (!res.ok) return null;
+  const json = await res.json();
+  if (!json || !json.content) return null;
+  return JSON.parse(b64ToUtf8(json.content));
+}
+
 async function tryUnlockFile(filePath, passphrase, storageKey, persist) {
-  const res = await fetch(filePath, { cache: "no-store" });
-  if (!res.ok) throw new Error("Veri dosyası okunamadı.");
-  const bundle = await res.json();
+  let bundle = null;
+  if (filePath === "./data.enc.json") {
+    try { bundle = await fetchLatestOwnerBundleFromApi(); } catch (_) { bundle = null; }
+  }
+  if (!bundle) {
+    const res = await fetch(filePath, { cache: "no-store" });
+    if (!res.ok) throw new Error("Veri dosyası okunamadı.");
+    bundle = await res.json();
+  }
   const decoded = await decryptBundle(bundle, passphrase);
   if (persist && storageKey) localStorage.setItem(storageKey, passphrase);
   DATA = decoded;
+  if (decoded && decoded.role !== "share" && decoded.cloud_sync && decoded.cloud_sync.app_repo) {
+    try { localStorage.setItem(CLOUD_META_KEY, JSON.stringify(decoded.cloud_sync)); } catch (_) {}
+  }
+  if (decoded && decoded.role !== "share" && decoded.error_tags && typeof decoded.error_tags === "object") {
+    const cur = loadErrorTagsMap();
+    saveErrorTagsMap({ ...decoded.error_tags, ...cur });
+  }
   baseExams = null;
   baseTargets = null;
   sharePreview = false;
@@ -254,6 +346,11 @@ async function tryUnlockFile(filePath, passphrase, storageKey, persist) {
   document.getElementById("mobile-nav").classList.remove("hidden");
   document.getElementById("lock-btn").classList.remove("hidden");
   bootDashboard();
+  if (decoded && decoded.role !== "share" && typeof flushPendingToCloud === "function") {
+    if (hasCloudSync() && navigator.onLine !== false && getPendingSyncCount() > 0) {
+      setTimeout(() => { flushPendingToCloud({ silent: true }).catch(() => {}); }, 600);
+    }
+  }
 }
 
 async function tryUnlockAny(passphrase, persist) {
@@ -355,15 +452,19 @@ async function bootstrap() {
     bootDashboard();
     return;
   }
-  // Check #k=... (Owner) or #s=... (Share) magic hash unlock
-  let ownerHash = "", shareHash = "";
+  // Check #k=... (Owner), #t=... (Device Cloud Sync Token), or #s=... (Share) magic hash unlock
+  let ownerHash = "", shareHash = "", ghHash = "";
   if (location.hash) {
     const params = new URLSearchParams(location.hash.slice(1));
     ownerHash = (params.get("k") || "").trim();
     shareHash = (params.get("s") || "").trim();
-    if (ownerHash || shareHash) {
+    ghHash = (params.get("t") || "").trim();
+    if (ownerHash || shareHash || ghHash) {
       history.replaceState(null, "", location.pathname + location.search);
     }
+  }
+  if (ghHash && !shareHash) {
+    try { localStorage.setItem(GH_TOKEN_KEY, ghHash); } catch (_) {}
   }
   if (ownerHash) {
     try { await tryUnlockFile("./data.enc.json", ownerHash, STORAGE_KEY, true); return; } catch (_) {}
@@ -411,7 +512,7 @@ function closeTargetModal() {
   document.getElementById("target-modal").classList.add("hidden");
 }
 
-function saveTargets() {
+async function saveTargets() {
   if (!isOwner() || !DATA) return;
   const st = document.getElementById("target-status");
   const tyt = parseFloat(document.getElementById("t-tyt").value);
@@ -425,6 +526,19 @@ function saveTargets() {
   localStorage.setItem(TARGETS_KEY, JSON.stringify({ TYT: DATA.targets.TYT, AYT: DATA.targets.AYT }));
   resetChartMemo();
   render();
+  if (hasCloudSync() && navigator.onLine !== false) {
+    if (st) st.textContent = "☁️ Hedefler sisteme işleniyor...";
+    try {
+      await pushCloudMutation(remote => {
+        remote.targets = { TYT: DATA.targets.TYT, AYT: DATA.targets.AYT };
+        return { shareChanged: true, vaultTargets: { TYT: DATA.targets.TYT, AYT: DATA.targets.AYT } };
+      }, `pwa: hedefler güncellendi (TYT ${DATA.targets.TYT} · AYT ${DATA.targets.AYT})`);
+      localStorage.removeItem(TARGETS_KEY);
+      if (st) st.textContent = `☁️ Hedefler tüm cihazlara işlendi (TYT ${fmtNum(DATA.targets.TYT)} · AYT ${fmtNum(DATA.targets.AYT)})`;
+      setTimeout(closeTargetModal, 900);
+      return;
+    } catch (_) {}
+  }
   if (st) st.textContent = `✓ Hedefler güncellendi (TYT ${fmtNum(DATA.targets.TYT)} · AYT ${fmtNum(DATA.targets.AYT)})`;
   setTimeout(closeTargetModal, 700);
 }
@@ -527,19 +641,24 @@ function initDraggableMobileNav() {
     return nearest;
   };
 
+  let activePointerId = null;
+
   nav.addEventListener("pointerdown", (e) => {
     if (e.button !== undefined && e.button !== 0) return;
     dragging = true;
     moved = false;
     startX = e.clientX;
     hoveredBtn = null;
-    try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+    activePointerId = e.pointerId;
   });
 
   nav.addEventListener("pointermove", (e) => {
     if (!dragging) return;
     if (!moved && Math.abs(e.clientX - startX) > 6) {
       moved = true;
+      if (activePointerId !== null) {
+        try { nav.setPointerCapture(activePointerId); } catch (_) {}
+      }
       nav.classList.add("dragging");
       getVisibleMobileNavBtns().forEach(b => { b.dataset.active = "false"; });
     }
@@ -1021,6 +1140,7 @@ function renderHub() {
       ` : ""}
 
       <div class="hub-util-bar">
+        ${owner ? `<button type="button" class="hub-util-btn" onclick="openCloudModal()">${hasCloudSync() ? (getPendingSyncCount() > 0 ? `☁️ Senkronla (${getPendingSyncCount()})` : "☁️ Bulut Aktif ✓") : "☁️ Bulut Senkron Kur"}</button>` : ""}
         <button type="button" class="hub-util-btn" onclick="printReport()">🖨️ A4 / PDF Rapor</button>
         ${owner && DATA.share_url ? `
           <button type="button" class="hub-util-btn" onclick="copyShareLink(this)">🔗 Paylaşım Linki</button>
@@ -1453,8 +1573,15 @@ function focusExamOnChart(id) {
   if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+function toggleSubTableOpen(forceOpen) {
+  state.subTableOpen = typeof forceOpen === "boolean" ? forceOpen : !state.subTableOpen;
+  tapHaptic(6);
+  if (state.view === "TYT" || state.view === "AYT") renderSubTable(state.view);
+}
+
 function renderSubTable(tur) {
-  let base = [...getFiltered(tur)];
+  const allFiltered = [...getFiltered(tur)];
+  let base = [...allFiltered];
   const totalInSeason = base.length;
   if (state.tableFilter === "DETAIL") base = base.filter(d => !d.ozet);
   else if (state.tableFilter === "OSYM") base = base.filter(d => d.osym);
@@ -1468,15 +1595,43 @@ function renderSubTable(tur) {
     base.reverse();
   }
 
-  document.getElementById("subtable-title").textContent = `${tur === "TYT" ? "TYT / MSÜ" : "AYT Sayısal"} Listesi (${base.length}${base.length !== totalInSeason ? " / " + totalInSeason : ""})`;
+  const titleEl = document.getElementById("subtable-title");
+  const sumEl = document.getElementById("subtable-summary");
+  const togEl = document.getElementById("subtable-toggle");
+  const pillEl = document.getElementById("subtable-toggle-pill");
+  const bodyWrap = document.getElementById("subtable-collapse");
+
+  if (titleEl) {
+    titleEl.textContent = `${tur === "TYT" ? "TYT / MSÜ" : "AYT Sayısal"} Genel Denemeler (${base.length}${base.length !== totalInSeason ? " / " + totalInSeason : ""})`;
+  }
+  if (sumEl) {
+    if (allFiltered.length) {
+      const latest = allFiltered[allFiltered.length - 1];
+      const best = allFiltered.reduce((a, b) => b.toplam > a.toplam ? b : a);
+      sumEl.textContent = `Son: ${fmtNum(latest.toplam)} (${latest.yayin}) · Rekor: ${fmtNum(best.toplam)} · ${state.subTableOpen ? "Gizlemek için dokun" : "Tüm listeyi görmek için dokun"}`;
+    } else {
+      sumEl.textContent = "Bu sezonda genel deneme kaydı yok";
+    }
+  }
+  if (togEl) togEl.setAttribute("aria-expanded", String(!!state.subTableOpen));
+  if (pillEl) pillEl.innerHTML = `${state.subTableOpen ? "Kapat" : "Listeyi Aç"} <span class="chev">▾</span>`;
+  if (bodyWrap) bodyWrap.classList.toggle("hidden", !state.subTableOpen);
+
+  if (!state.subTableOpen) return;
+
   const head = document.getElementById("subtable-head");
   const body = document.getElementById("subtable-body");
+  const owner = isOwner();
 
   if (!base.length) {
     head.innerHTML = "";
     body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">Aramana uyan deneme bulunamadı.</td></tr>`;
     return;
   }
+
+  const delBtn = d => (owner && (d.draft || d.source === "pwa"))
+    ? ` <button type="button" class="mini-action" style="margin-left:4px;padding:2px 7px;font-size:10.5px" onclick="event.stopPropagation();deleteExamRecord('${d.id}')">Sil</button>`
+    : "";
 
   const tgt = DATA.targets[tur];
   if (tur === "TYT") {
@@ -1487,8 +1642,8 @@ function renderSubTable(tur) {
       <tr style="cursor:pointer" onclick="focusExamOnChart('${d.id}')">
         <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
         <td>
-          <div style="font-weight:600">${d.osym ? `<span class="tag official" style="margin-right:5px;padding:1px 6px;font-size:10px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</div>
-          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + escHtml(d.rank) : "")}</div>
+          <div style="font-weight:600">${d.osym ? `<span class="tag official" style="margin-right:5px;padding:1px 6px;font-size:10px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}${d.draft ? ' <span class="tag sage" style="font-size:10px;padding:1px 6px">⏳ Bekliyor</span>' : ""}${delBtn(d)}</div>
+          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank && d.rank !== "—" ? " · " + escHtml(d.rank) : "")}</div>
         </td>
         <td class="r num">${fmtNum(d.tr)}</td>
         <td class="r num">${fmtNum(d.sos)}</td>
@@ -1506,8 +1661,8 @@ function renderSubTable(tur) {
       <tr style="cursor:pointer" onclick="focusExamOnChart('${d.id}')">
         <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
         <td>
-          <div style="font-weight:600">${d.osym ? `<span class="tag official" style="margin-right:5px;padding:1px 6px;font-size:10px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}</div>
-          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank !== "—" ? " · " + escHtml(d.rank) : "")}</div>
+          <div style="font-weight:600">${d.osym ? `<span class="tag official" style="margin-right:5px;padding:1px 6px;font-size:10px">🏛️ ${getOfficialBadgeLabel(d)}</span>` : ""}${escHtml(d.yayin)} — ${escHtml(d.ad)}${d.draft ? ' <span class="tag sage" style="font-size:10px;padding:1px 6px">⏳ Bekliyor</span>' : ""}${delBtn(d)}</div>
+          <div style="font-size:11px;color:var(--muted)">${d.sezon}${d.ozet ? " · Özet tablo" : (d.rank && d.rank !== "—" ? " · " + escHtml(d.rank) : "")}</div>
         </td>
         <td class="r num" style="font-weight:600">${fmtNum(d.mat)}</td>
         <td class="r num">${fmtNum(d.fiz)}</td>
@@ -1627,13 +1782,26 @@ function getArchiveRows(forcedMode) {
   return rows;
 }
 
+function toggleArchiveOpen(forceOpen) {
+  state.archiveOpen = typeof forceOpen === "boolean" ? forceOpen : !state.archiveOpen;
+  tapHaptic(6);
+  const tog = document.getElementById("archive-toggle");
+  const pill = document.getElementById("archive-toggle-pill");
+  const body = document.getElementById("archive-collapse");
+  if (tog) tog.setAttribute("aria-expanded", String(!!state.archiveOpen));
+  if (pill) pill.innerHTML = `${state.archiveOpen ? "Kapat" : "Listeyi Aç"} <span class="chev">▾</span>`;
+  if (body) body.classList.toggle("hidden", !state.archiveOpen);
+  if (state.archiveOpen) renderArchiveRows();
+}
+
 function renderArchiveRows() {
   const tbody = document.getElementById("archive-tbody");
   const titleEl = document.getElementById("archive-title");
   if (!tbody) return;
   const isOsymOnly = state.view === "OSYM";
   const rows = getArchiveRows(isOsymOnly ? "OSYM" : "ALL");
-  if (titleEl) titleEl.textContent = isOsymOnly ? `Resmî ÖSYM YKS / MSÜ Kayıtları (${rows.length})` : `Tüm Deneme Arşivi (${rows.length})`;
+  if (titleEl) titleEl.textContent = isOsymOnly ? `Resmî ÖSYM YKS / MSÜ Kayıtları (${rows.length})` : `Genel Denemeler Arşivi (${rows.length})`;
+  if (!state.archiveOpen) return;
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Aramana uyan sınav bulunamadı.</td></tr>`;
     return;
@@ -1646,10 +1814,10 @@ function renderArchiveRows() {
     <tr style="cursor:pointer" onclick="setExamFilter('${d.tur}');setTimeout(()=>focusExamOnChart('${d.id}'),40)">
       <td class="nowrap num" style="color:var(--muted)">${d.tarih}</td>
       <td class="nowrap">
-        <span class="tag ${d.draft ? 'gold' : (d.sezon === '2026-27' ? 'gold' : '')}">${d.draft ? 'Taslak ' : ''}${d.tur}</span>${officialTag}
+        <span class="tag ${d.draft ? 'sage' : (d.sezon === '2026-27' ? 'gold' : '')}">${d.draft ? '⏳ ' : ''}${d.tur}</span>${officialTag}
       </td>
       <td>
-        <div style="font-weight:600">${escHtml(d.yayin)} — ${escHtml(d.ad)} ${d.draft && owner ? `<button type="button" class="mini-action" style="margin-left:6px;padding:2px 7px;font-size:10.5px" onclick="event.stopPropagation();deleteLocalDraft('${d.id}')">Sil</button>` : ""}</div>
+        <div style="font-weight:600">${escHtml(d.yayin)} — ${escHtml(d.ad)} ${(d.draft || d.source === "pwa") && owner ? `<button type="button" class="mini-action" style="margin-left:6px;padding:2px 7px;font-size:10.5px" onclick="event.stopPropagation();deleteExamRecord('${d.id}')">Sil</button>` : ""}</div>
         <div style="font-size:11px;color:var(--muted)">${d.ozet ? "Özet tablo (ders detayı yok)" : (d.tur === "TYT" ? `TR ${fmtNum(d.tr)} · SOS ${fmtNum(d.sos)} · MAT ${fmtNum(d.mat)} · FEN ${fmtNum(d.fen)}` : `MAT ${fmtNum(d.mat)} · FİZ ${fmtNum(d.fiz)} · KİM ${fmtNum(d.kim)} · BİY ${fmtNum(d.biy)}`)}</div>
       </td>
       <td class="r num" style="font-weight:700;color:${lvl.color}">${fmtNum(d.toplam)}</td>
@@ -1672,12 +1840,16 @@ function renderOsymAndArchive(mode) {
   const kpssDhbt = DATA.osym_official.filter(o => o.group === "KPSS_DHBT");
   const owner = isOwner();
 
-  const tyt26 = DATA.exams.filter(e => e.tur === "TYT" && e.sezon === "2026-27");
-  const ayt26 = DATA.exams.filter(e => e.tur === "AYT" && e.sezon === "2026-27");
+  const tytAll = DATA.exams.filter(e => e.tur === "TYT");
+  const aytAll = DATA.exams.filter(e => e.tur === "AYT");
+  const tyt26 = tytAll.filter(e => e.sezon === "2026-27");
+  const ayt26 = aytAll.filter(e => e.sezon === "2026-27");
   const tytAvg = avg(tyt26.map(e => e.toplam));
   const aytAvg = avg(ayt26.map(e => e.toplam));
   const tytLvl = getTargetLevel(tytAvg, DATA.targets.TYT);
   const aytLvl = getTargetLevel(aytAvg, DATA.targets.AYT);
+  const lastTyt = tytAll[tytAll.length - 1];
+  const lastAyt = aytAll[aytAll.length - 1];
 
   const overviewHtml = m === "ALL" ? `
     <section class="grid-2">
@@ -1713,6 +1885,8 @@ function renderOsymAndArchive(mode) {
         </div>
       </div>
     </section>
+
+    ${owner ? `<section id="overview-branch-section" class="card owner-only"></section>` : ""}
 
     <section class="card" style="padding:14px 16px">
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
@@ -1786,29 +1960,40 @@ function renderOsymAndArchive(mode) {
     ` : ""}
   `;
 
+  const archiveCount = getArchiveRows(m === "OSYM" ? "OSYM" : "ALL").length;
+  const archiveSub = m === "OSYM"
+    ? `Resmî YKS ve MSÜ kayıtları · Görmek için dokun`
+    : `Son TYT: ${lastTyt ? fmtNum(lastTyt.toplam) : "—"} · Son AYT: ${lastAyt ? fmtNum(lastAyt.toplam) : "—"} · Arama & yedek için aç`;
+
   box.innerHTML = `
     ${overviewHtml}
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2 id="archive-title" class="section-title serif">${m === "OSYM" ? "Resmî ÖSYM YKS / MSÜ Kayıtları" : "Tüm Deneme Arşivi"}</h2>
-          <p class="section-sub">Satıra dokunarak ilgili grafiğe git${owner ? " · Tek tıkla yedek al" : ""}</p>
+    <section class="card collapsible-card">
+      <button type="button" class="collapse-head" id="archive-toggle" aria-expanded="${state.archiveOpen}" onclick="toggleArchiveOpen()">
+        <div style="min-width:0;text-align:left">
+          <h2 id="archive-title" class="section-title serif">${m === "OSYM" ? `Resmî ÖSYM YKS / MSÜ Kayıtları (${archiveCount})` : `Genel Denemeler Arşivi (${archiveCount})`}</h2>
+          <p class="section-sub">${archiveSub}</p>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          <button type="button" class="chip-btn" id="archive-sort-net" data-active="${state.archiveSortNet}" onclick="toggleArchiveSortNet()">Net ↓</button>
-          ${owner ? `<button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV</button><button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON</button>` : ""}
+        <span class="collapse-pill" id="archive-toggle-pill">${state.archiveOpen ? "Kapat" : "Listeyi Aç"} <span class="chev">▾</span></span>
+      </button>
+      <div id="archive-collapse" class="collapse-body ${state.archiveOpen ? "" : "hidden"}">
+        <div class="tbl-tools" style="margin-bottom:10px">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <button type="button" class="chip-btn" id="archive-sort-net" data-active="${state.archiveSortNet}" onclick="toggleArchiveSortNet()">Net ↓</button>
+            ${owner ? `<button type="button" class="mini-action" onclick="exportCSV()">⬇ CSV</button><button type="button" class="mini-action" onclick="exportJSON()">⬇ JSON</button>` : ""}
+          </div>
           <input class="search-box" type="search" placeholder="Örn: Özdebir, MSÜ, YKS, 2026..." value="${state.search.replace(/"/g, '&quot;')}" oninput="state.search=this.value;renderArchiveRows()" />
         </div>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Tarih</th><th>Tür / Etiket</th><th>Sınav</th><th class="r">Toplam</th></tr></thead>
-          <tbody id="archive-tbody"></tbody>
-        </table>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Tarih</th><th>Tür / Etiket</th><th>Sınav</th><th class="r">Toplam</th></tr></thead>
+            <tbody id="archive-tbody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
   `;
-  renderArchiveRows();
+  if (m === "ALL" && owner) renderBranchSection("ALL", "overview-branch-section");
+  if (state.archiveOpen) renderArchiveRows();
 }
 
 // --- Fullscreen Rotatable Chart Viewer ---
@@ -1980,20 +2165,75 @@ function closeChartFullscreen() {
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
 }
 
-// --- Features #1 (D/Y Auto-Net), #2 (Branch Exams), #5 (Error Tag Analytics) + Mobile Quick Entry ---
+// --- Features #1 (D/Y Auto-Net), #2 (Branch Exams & Per-Series Charts), #5 (Error Tag Analytics), #6 (Direct Cloud Sync) ---
 const DRAFTS_KEY = "yks_pano_drafts_v1";
 const BRANCH_SUBJECTS = [
-  { key: "TYT_TR", group: "TYT", label: "TYT Türkçe", max: 40 },
-  { key: "TYT_PAR", group: "TYT", label: "TYT Paragraf", max: 20 },
-  { key: "TYT_MAT", group: "TYT", label: "TYT Matematik", max: 40 },
-  { key: "TYT_GEO", group: "TYT", label: "TYT Geometri", max: 10 },
-  { key: "TYT_FEN", group: "TYT", label: "TYT Fen Bilimleri", max: 20 },
-  { key: "TYT_SOS", group: "TYT", label: "TYT Sosyal", max: 20 },
-  { key: "AYT_MAT", group: "AYT", label: "AYT Matematik", max: 40 },
-  { key: "AYT_FIZ", group: "AYT", label: "AYT Fizik", max: 14 },
-  { key: "AYT_KIM", group: "AYT", label: "AYT Kimya", max: 13 },
-  { key: "AYT_BIY", group: "AYT", label: "AYT Biyoloji", max: 13 }
+  { key: "TYT_TR", group: "TYT", label: "TYT Türkçe", short: "Türkçe", max: 40 },
+  { key: "TYT_PAR", group: "TYT", label: "TYT Paragraf", short: "Paragraf", max: 20 },
+  { key: "TYT_MAT", group: "TYT", label: "TYT Matematik", short: "Mat", max: 40 },
+  { key: "TYT_GEO", group: "TYT", label: "TYT Geometri", short: "Geometri", max: 10 },
+  { key: "TYT_FEN", group: "TYT", label: "TYT Fen Bilimleri", short: "Fen", max: 20 },
+  { key: "TYT_SOS", group: "TYT", label: "TYT Sosyal", short: "Sosyal", max: 20 },
+  { key: "AYT_MAT", group: "AYT", label: "AYT Matematik", short: "AYT Mat", max: 40 },
+  { key: "AYT_FIZ", group: "AYT", label: "AYT Fizik", short: "Fizik", max: 14 },
+  { key: "AYT_KIM", group: "AYT", label: "AYT Kimya", short: "Kimya", max: 13 },
+  { key: "AYT_BIY", group: "AYT", label: "AYT Biyoloji", short: "Biyoloji", max: 13 }
 ];
+const BRANCH_SERIES_PRESETS = {
+  TYT_MAT: [
+    { label: "Genel", soru: 40 },
+    { label: "İlk 12 Konu", soru: 12 },
+    { label: "Problemler", soru: 12 },
+    { label: "Geometri", soru: 10 }
+  ],
+  TYT_TR: [
+    { label: "Genel", soru: 40 },
+    { label: "Paragraf", soru: 20 },
+    { label: "Dil Bilgisi", soru: 12 }
+  ],
+  TYT_PAR: [
+    { label: "Genel", soru: 20 },
+    { label: "Hız", soru: 25 }
+  ],
+  TYT_GEO: [
+    { label: "Genel", soru: 10 },
+    { label: "Üçgenler", soru: 12 }
+  ],
+  TYT_FEN: [
+    { label: "Genel", soru: 20 },
+    { label: "Fizik", soru: 7 },
+    { label: "Kimya", soru: 7 },
+    { label: "Biyoloji", soru: 6 }
+  ],
+  TYT_SOS: [
+    { label: "Genel", soru: 20 },
+    { label: "Tarih", soru: 5 },
+    { label: "Coğrafya", soru: 5 },
+    { label: "Felsefe", soru: 5 },
+    { label: "Din", soru: 5 }
+  ],
+  AYT_MAT: [
+    { label: "Genel", soru: 40 },
+    { label: "LTİ", soru: 12 },
+    { label: "Trigonometri", soru: 10 },
+    { label: "Logaritma-Diziler", soru: 10 }
+  ],
+  AYT_FIZ: [
+    { label: "Genel", soru: 14 },
+    { label: "Mekanik", soru: 12 },
+    { label: "Elektrik-Manyetizma", soru: 12 }
+  ],
+  AYT_KIM: [
+    { label: "Genel", soru: 13 },
+    { label: "Organik Kimya", soru: 12 },
+    { label: "Denge-Hız", soru: 10 }
+  ],
+  AYT_BIY: [
+    { label: "Genel", soru: 13 },
+    { label: "Sistemler", soru: 12 },
+    { label: "Genden Proteine", soru: 10 }
+  ]
+};
 const ERROR_TAGS = [
   { id: "sure", icon: "⏱️", label: "Süre Yetmedi", tip: "En çok kayıp süre yönetiminde: branş denemelerinde kronometre tut ve 1,5 dk kuralıyla turlama yap." },
   { id: "dikkat", icon: "👀", label: "Dikkat Hatası", tip: "Dikkat hatası önde: soru kökündeki olumsuz ifadelerin altını çiz ve her bölüm sonunda 3 dk kontrol bırak." },
@@ -2005,6 +2245,31 @@ let quickTur = "TYT";
 let quickInputMode = "NET";
 let quickErrorTags = [];
 let baseExams = null;
+let errSyncTimer = null;
+
+function slugifyTr(str) {
+  return String(str || "")
+    .replace(/İ/g, "i").replace(/I/g, "i").replace(/ı/g, "i")
+    .replace(/ğ/gi, "g").replace(/ü/gi, "u").replace(/ş/gi, "s")
+    .replace(/ö/gi, "o").replace(/ç/gi, "c")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function getBranchSeriesKey(b) {
+  const sSlug = slugifyTr(b.seri || "");
+  const norm = (!sSlug || sSlug === "genel") ? "genel" : sSlug;
+  return `${b.dersKey}::${norm}`;
+}
+
+function getBranchSeriesTitle(b) {
+  const sp = BRANCH_SUBJECTS.find(x => x.key === b.dersKey);
+  const baseLabel = sp ? `${sp.group} ${sp.short}` : (b.dersLabel || b.dersKey);
+  const seri = (b.seri || "").trim();
+  if (seri && seri.toLowerCase() !== "genel") return `${baseLabel} · ${seri}`;
+  return sp ? sp.label : baseLabel;
+}
 
 function loadDrafts() {
   try { return JSON.parse(localStorage.getItem(DRAFTS_KEY) || "[]"); }
@@ -2017,9 +2282,614 @@ function mergeDraftsIntoData() {
   if (!DATA) return;
   if (!baseExams) baseExams = [...DATA.exams];
   const drafts = loadDrafts().filter(dr => {
-    return !baseExams.some(be => be.tarih === dr.tarih && be.tur === dr.tur && Math.abs(be.toplam - dr.toplam) < 0.01 && be.yayin.toLowerCase() === dr.yayin.toLowerCase());
+    return !baseExams.some(be =>
+      be.id === dr.id ||
+      (be.tarih === dr.tarih && be.tur === dr.tur && Math.abs(be.toplam - dr.toplam) < 0.01 && (be.yayin || "").toLowerCase() === (dr.yayin || "").toLowerCase())
+    );
   });
   DATA.exams = [...baseExams, ...drafts].sort((a, b) => (a.tarih + a.id).localeCompare(b.tarih + b.id));
+}
+
+// --- Feature #6: Direct Zero-Server Encrypted Cloud Sync (GitHub Contents API) ---
+function getCloudToken() {
+  return (localStorage.getItem(GH_TOKEN_KEY) || "").trim();
+}
+function getCloudConfig() {
+  if (DATA && DATA.cloud_sync && DATA.cloud_sync.app_repo) return DATA.cloud_sync;
+  try { return JSON.parse(localStorage.getItem(CLOUD_META_KEY) || "null"); }
+  catch (_) { return null; }
+}
+function hasCloudSync() {
+  const cfg = getCloudConfig();
+  return !!(isRealOwner() && getCloudToken() && cfg && cfg.app_repo);
+}
+function getPendingSyncCount() {
+  if (!isRealOwner()) return 0;
+  const base = baseExams || (DATA ? DATA.exams : []);
+  const pendingDrafts = loadDrafts().filter(dr =>
+    !base.some(be => be.id === dr.id || (be.tarih === dr.tarih && be.tur === dr.tur && Math.abs(be.toplam - dr.toplam) < 0.01 && (be.yayin || "").toLowerCase() === (dr.yayin || "").toLowerCase()))
+  );
+  const syncedBr = (DATA && Array.isArray(DATA.branch_exams)) ? DATA.branch_exams : [];
+  const pendingBr = loadLocalBranches().filter(lb =>
+    !syncedBr.some(sb => sb.id === lb.id || (sb.tarih === lb.tarih && getBranchSeriesKey(sb) === getBranchSeriesKey(lb) && Math.abs(sb.net - lb.net) < 0.01))
+  );
+  return pendingDrafts.length + pendingBr.length;
+}
+function updateCloudUI() {
+  const dot = document.getElementById("cloud-dot");
+  const btn = document.getElementById("cloud-btn");
+  const dBtn = document.getElementById("drawer-cloud-btn");
+  const connected = hasCloudSync();
+  const pending = getPendingSyncCount();
+  if (dot) {
+    dot.classList.remove("is-on", "is-pending", "is-syncing");
+    if (cloudSyncing) dot.classList.add("is-syncing");
+    else if (pending > 0) dot.classList.add("is-pending");
+    else if (connected) dot.classList.add("is-on");
+  }
+  if (btn) {
+    btn.title = cloudSyncing
+      ? "Buluta işleniyor..."
+      : (connected
+          ? (pending > 0 ? `Bulut aktif · ${pending} kayıt senkron bekliyor` : "Bulut Senkron Aktif ✓")
+          : "Bulut Senkronu Kur (Doğrudan Sisteme İşle)");
+  }
+  if (dBtn) {
+    dBtn.textContent = connected
+      ? (pending > 0 ? `☁️ Senkronla (${pending})` : "☁️ Bulut Aktif ✓")
+      : "☁️ Bulut Senkron Kur";
+  }
+  updateQuickModalSyncUI();
+}
+function updateQuickModalSyncUI() {
+  const banner = document.getElementById("quick-cloud-banner");
+  const sub = document.getElementById("quick-sync-sub");
+  const saveBtn = document.getElementById("q-save-btn");
+  const connected = hasCloudSync();
+  const online = navigator.onLine !== false;
+  if (sub) {
+    sub.textContent = connected
+      ? (online ? "Doğrudan sisteme işlenir · Tüm yönetici cihazları anında güncellenir" : "Çevrimdışı · Cihaza kaydedilir, internet gelince otomatik işlenir")
+      : "Net veya D/Y gir · Bulut bağlanırsa tek tıkla sisteme işlenir";
+  }
+  if (banner) {
+    if (!connected) {
+      banner.classList.remove("hidden", "is-on");
+      banner.classList.add("is-off");
+      banner.innerHTML = `<span>☁️ Bulut bağlı değil — kayıt şimdilik bu cihazda tutulur.</span><button type="button" class="mini-action" onclick="openCloudModal()">Bağla (30 sn)</button>`;
+    } else if (!online) {
+      banner.classList.remove("hidden", "is-on");
+      banner.classList.add("is-off");
+      banner.innerHTML = `<span>📡 Çevrimdışı — kaydedince kuyruğa alınır, online olunca işlenir.</span>`;
+    } else {
+      banner.classList.remove("hidden", "is-off");
+      banner.classList.add("is-on");
+      banner.innerHTML = `<span>☁️ <b>Bulut Senkron Aktif</b> · Kaydettiğin an sisteme ve diğer cihazlara işlenir</span>`;
+    }
+  }
+  if (saveBtn) {
+    if (quickTur === "BRANS") {
+      saveBtn.textContent = connected ? "☁️ Branşı Sisteme İşle" : "Branşa Kaydet";
+    } else {
+      saveBtn.textContent = connected ? "☁️ Kaydet & Sisteme İşle" : "Grafikte Gör (Taslak)";
+    }
+  }
+}
+
+async function ghGetFile(repo, filePath, branch, token) {
+  const url = `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${encodeURIComponent(branch)}&_=${Date.now()}`;
+  const res = await fetch(url, {
+    headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" },
+    cache: "no-store"
+  });
+  if (!res.ok) {
+    const err = new Error(`GitHub okuma hatası (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  const j = await res.json();
+  return { sha: j.sha, text: b64ToUtf8(j.content || "") };
+}
+
+async function ghPutFile(repo, filePath, branch, text, sha, message, token) {
+  const url = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+  const body = { message, content: utf8ToB64(text), branch };
+  if (sha) body.sha = sha;
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/vnd.github+json",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    let msg = `GitHub yazma hatası (${res.status})`;
+    try { const ej = await res.json(); if (ej && ej.message) msg = ej.message; } catch (_) {}
+    const err = new Error(msg);
+    err.status = res.status;
+    throw err;
+  }
+  return await res.json();
+}
+
+function buildIsolatedSharePayloadFromOwner(ownerData) {
+  const shareExams = (ownerData.exams || [])
+    .filter(e => e.tur === "TYT" || e.tur === "AYT")
+    .map(e => ({
+      id: e.id, tarih: e.tarih, sezon: e.sezon, tur: e.tur, yayin: e.yayin, ad: e.ad,
+      toplam: e.toplam, ozet: !!e.ozet, osym: !!e.osym,
+      rank: e.rank || "—",
+      alt: (e.alt || "—").replace(/·\s*OBP:[^·|]*/gi, "").trim() || "—",
+      geo: e.geo ?? null,
+      ...(e.tur === "TYT"
+        ? { tr: e.tr ?? null, sos: e.sos ?? null, mat: e.mat ?? null, fen: e.fen ?? null }
+        : { mat: e.mat ?? null, fiz: e.fiz ?? null, kim: e.kim ?? null, biy: e.biy ?? null })
+    }));
+  const yksOfficial = (ownerData.osym_official || []).filter(o => o.group === "YKS");
+  return {
+    role: "share",
+    build_id: ownerData.build_id,
+    updated_at: ownerData.updated_at,
+    profile: {
+      title: ownerData.profile?.title || "YKS Üssü",
+      owner: ownerData.profile?.owner || "",
+      goal: "Hedef: Tıp (Sayısal)",
+      diploma: null,
+      obp: null,
+      grade11_tyt_avg: ownerData.profile?.grade11_tyt_avg || "57,25"
+    },
+    targets: { TYT: ownerData.targets?.TYT ?? 105, AYT: ownerData.targets?.AYT ?? 72 },
+    links: [],
+    osym_official: yksOfficial,
+    exams: shareExams
+  };
+}
+
+function buildVaultExamRecord(rec, examId) {
+  if (rec.isBranch || rec.dersKey) {
+    const tur = rec.group === "AYT" ? "AYT-Brans" : "TYT-Brans";
+    const entry = { soru: Number(rec.soru || 40), net: Number(rec.net) };
+    if (rec.dogru !== null && rec.dogru !== undefined) {
+      entry.d = Number(rec.dogru);
+      entry.y = Number(rec.yanlis ?? 0);
+      entry.b = Math.max(0, entry.soru - entry.d - entry.y);
+    }
+    const subKey = slugifyTr(rec.dersLabel || rec.dersKey || "brans") || "brans";
+    return {
+      id: examId,
+      tarih: rec.tarih,
+      tur,
+      yayin: rec.yayin || "Genel",
+      ad: rec.ad || "",
+      ders_key: rec.dersKey,
+      ders_ad: rec.dersLabel || getBranchSeriesTitle(rec),
+      seri: (rec.seri || "Genel").trim() || "Genel",
+      soru_sayisi: Number(rec.soru || 40),
+      sure_dk: rec.sure ?? null,
+      dogru: rec.dogru ?? null,
+      yanlis: rec.yanlis ?? null,
+      hata_etiketleri: Array.isArray(rec.tags) ? rec.tags : [],
+      dersler: { [subKey]: entry },
+      toplam_net: Number(rec.net),
+      toplam_dogru: rec.dogru ?? null,
+      toplam_yanlis: rec.yanlis ?? null,
+      toplam_bos: entry.b ?? null,
+      notlar: rec.notlar || "",
+      pwa_id: rec.id
+    };
+  }
+  const dersler = {};
+  const addSub = (k, val, maxQ, dyKey) => {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return;
+    const obj = { net: Number(val), soru: maxQ };
+    const det = rec.dyDetail && rec.dyDetail[dyKey];
+    if (det && det.d !== null && det.d !== undefined) {
+      obj.d = Number(det.d);
+      obj.y = Number(det.y ?? 0);
+      obj.b = Math.max(0, maxQ - obj.d - obj.y);
+    }
+    dersler[k] = obj;
+  };
+  if (rec.tur === "TYT") {
+    addSub("turkce", rec.tr, 40, "tr");
+    addSub("sosyal", rec.sos, 20, "sos");
+    addSub("matematik", rec.mat, 40, "mat");
+    addSub("fen", rec.fen, 20, "fen");
+  } else {
+    addSub("matematik", rec.mat, 40, "mat");
+    addSub("fizik", rec.fiz, 14, "fiz");
+    addSub("kimya", rec.kim, 13, "kim");
+    addSub("biyoloji", rec.biy, 13, "biy");
+  }
+  const out = {
+    id: examId,
+    tarih: rec.tarih,
+    tur: rec.tur,
+    yayin: rec.yayin || "Genel",
+    ad: rec.ad || `${rec.tur} Denemesi`,
+    dersler,
+    toplam_net: Number(rec.toplam),
+    toplam_dogru: null,
+    toplam_yanlis: null,
+    toplam_bos: null,
+    hata_etiketleri: Array.isArray(rec.tags) ? rec.tags : [],
+    notlar: (rec.alt && rec.alt !== "Telefondan hızlı taslak girişi") ? rec.alt : "",
+    pwa_id: rec.id
+  };
+  if (rec.geo !== null && rec.geo !== undefined) {
+    out.alt_dersler = { geometri: { net: Number(rec.geo) } };
+  }
+  return out;
+}
+
+async function syncVaultBestEffort(vaultOps, commitMsg, cfg, token) {
+  if (!cfg || !cfg.vault_repo || !cfg.vault_data_path || !vaultOps) return false;
+  try {
+    const branch = cfg.branch || "main";
+    const vf = await ghGetFile(cfg.vault_repo, cfg.vault_data_path, branch, token);
+    const db = JSON.parse(vf.text);
+    if (!Array.isArray(db.denemeler)) db.denemeler = [];
+    let changed = false;
+
+    if (vaultOps.targets) {
+      db.hedef_netler = { ...(db.hedef_netler || {}), ...vaultOps.targets };
+      changed = true;
+    }
+    if (Array.isArray(vaultOps.deleteIds) && vaultOps.deleteIds.length) {
+      const delSet = new Set(vaultOps.deleteIds);
+      const before = db.denemeler.length;
+      db.denemeler = db.denemeler.filter(e => !delSet.has(e.id) && !delSet.has(e.pwa_id));
+      if (db.denemeler.length !== before) changed = true;
+    }
+    if (Array.isArray(vaultOps.addExams)) {
+      for (const ex of vaultOps.addExams) {
+        const exists = db.denemeler.some(e =>
+          e.id === ex.id || e.pwa_id === ex.id ||
+          (e.tarih === ex.tarih && e.tur === ex.tur && Math.abs(Number(e.toplam_net) - Number(ex.toplam)) < 0.01 && (e.yayin || "").toLowerCase() === (ex.yayin || "").toLowerCase())
+        );
+        if (!exists) {
+          db.last_id = Number(db.last_id || db.denemeler.length) + 1;
+          const nextId = "DNM-" + String(db.last_id).padStart(3, "0");
+          db.denemeler.push(buildVaultExamRecord(ex, nextId));
+          changed = true;
+        }
+      }
+    }
+    if (Array.isArray(vaultOps.addBranches)) {
+      for (const br of vaultOps.addBranches) {
+        const bTur = br.group === "AYT" ? "AYT-Brans" : "TYT-Brans";
+        const exists = db.denemeler.some(e =>
+          e.id === br.id || e.pwa_id === br.id ||
+          (e.tarih === br.tarih && e.tur === bTur && e.ders_key === br.dersKey && slugifyTr(e.seri || "") === slugifyTr(br.seri || "") && Math.abs(Number(e.toplam_net) - Number(br.net)) < 0.01)
+        );
+        if (!exists) {
+          db.last_id = Number(db.last_id || db.denemeler.length) + 1;
+          const nextId = "DNM-" + String(db.last_id).padStart(3, "0");
+          db.denemeler.push(buildVaultExamRecord(br, nextId));
+          changed = true;
+        }
+      }
+    }
+    if (!changed) return true;
+    db.updated_at = new Date().toISOString().slice(0, 10);
+    await ghPutFile(cfg.vault_repo, cfg.vault_data_path, branch, JSON.stringify(db, null, 2) + "\n", vf.sha, commitMsg, token);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function pushCloudMutation(mutatorFn, commitMsg) {
+  const token = getCloudToken();
+  const cfg = getCloudConfig();
+  const ownerKey = (localStorage.getItem(STORAGE_KEY) || "").trim();
+  if (!token || !cfg || !cfg.app_repo || !ownerKey) {
+    throw new Error("Bulut senkronu yapılandırılmamış.");
+  }
+  const branch = cfg.branch || "main";
+  cloudSyncing = true;
+  updateCloudUI();
+
+  try {
+    let lastResult = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const rf = await ghGetFile(cfg.app_repo, "data.enc.json", branch, token);
+      const remoteBundle = JSON.parse(rf.text);
+      const remoteData = await decryptBundle(remoteBundle, ownerKey);
+      if (!Array.isArray(remoteData.exams)) remoteData.exams = [];
+      if (!Array.isArray(remoteData.branch_exams)) remoteData.branch_exams = [];
+      if (!remoteData.error_tags || typeof remoteData.error_tags !== "object") remoteData.error_tags = {};
+
+      const meta = mutatorFn(remoteData) || {};
+      const nowIso = new Date().toISOString();
+      remoteData.build_id = nowIso.slice(2, 16).replace(/[-:T]/g, "");
+      remoteData.updated_at = nowIso.slice(0, 10);
+      remoteData.exams.sort((a, b) => (a.tarih + a.id).localeCompare(b.tarih + b.id));
+      remoteData.branch_exams.sort((a, b) => (b.tarih + b.id).localeCompare(a.tarih + a.id));
+
+      const encOwner = await encryptBundle(remoteData, ownerKey);
+      try {
+        await ghPutFile(cfg.app_repo, "data.enc.json", branch, JSON.stringify(encOwner.bundle, null, 2), rf.sha, commitMsg, token);
+      } catch (putErr) {
+        if (putErr.status === 409 && attempt === 0) continue;
+        throw putErr;
+      }
+
+      // Update share bundle if general exams or targets changed (strictly isolated!)
+      let shareUpdated = false;
+      if (meta.shareChanged && remoteData.share_url) {
+        const m = String(remoteData.share_url).match(/#s=(.+)$/);
+        if (m && m[1]) {
+          try {
+            const shareKey = m[1].trim();
+            const sf = await ghGetFile(cfg.app_repo, "data.share.enc.json", branch, token);
+            const sharePayload = buildIsolatedSharePayloadFromOwner(remoteData);
+            const encShare = await encryptBundle(sharePayload, shareKey);
+            await ghPutFile(cfg.app_repo, "data.share.enc.json", branch, JSON.stringify(encShare.bundle, null, 2), sf.sha, `${commitMsg} (paylaşım)`, token);
+            shareUpdated = true;
+          } catch (_) {}
+        }
+      }
+
+      // Best-effort vault repo sync
+      const vaultSynced = await syncVaultBestEffort({
+        addExams: meta.addExams,
+        addBranches: meta.addBranches,
+        deleteIds: meta.deleteIds,
+        targets: meta.vaultTargets
+      }, commitMsg, cfg, token);
+
+      // Update live in-memory DATA cleanly
+      DATA = remoteData;
+      baseExams = [...remoteData.exams];
+      baseTargets = { TYT: remoteData.targets.TYT, AYT: remoteData.targets.AYT };
+      if (remoteData.error_tags) {
+        saveErrorTagsMap({ ...remoteData.error_tags, ...loadErrorTagsMap() });
+      }
+      lastResult = { ok: true, shareUpdated, vaultSynced, build_id: remoteData.build_id };
+      break;
+    }
+    return lastResult;
+  } finally {
+    cloudSyncing = false;
+    updateCloudUI();
+  }
+}
+
+async function flushPendingToCloud(opts) {
+  const silent = !!(opts && opts.silent);
+  if (!hasCloudSync() || navigator.onLine === false) return { ok: false, reason: "offline" };
+  const pendingDrafts = loadDrafts();
+  const pendingBranches = loadLocalBranches();
+  let savedTargets = null;
+  try { savedTargets = JSON.parse(localStorage.getItem(TARGETS_KEY) || "null"); } catch (_) {}
+  const errMap = loadErrorTagsMap();
+
+  if (!pendingDrafts.length && !pendingBranches.length && !savedTargets) {
+    return { ok: true, empty: true };
+  }
+
+  const res = await pushCloudMutation(remote => {
+    let shareChanged = false;
+    const addedExams = [];
+    const addedBranches = [];
+
+    for (const dr of pendingDrafts) {
+      const clean = { ...dr, draft: false, source: "pwa", rank: dr.rank === "Yerel Taslak" ? "—" : (dr.rank || "—") };
+      delete clean.dyDetail;
+      const exists = remote.exams.some(e =>
+        e.id === clean.id ||
+        (e.tarih === clean.tarih && e.tur === clean.tur && Math.abs(e.toplam - clean.toplam) < 0.01 && (e.yayin || "").toLowerCase() === (clean.yayin || "").toLowerCase())
+      );
+      if (!exists) {
+        remote.exams.push(clean);
+        addedExams.push(dr);
+        shareChanged = true;
+      }
+    }
+    for (const br of pendingBranches) {
+      const clean = { ...br, local: false, source: "pwa" };
+      const exists = remote.branch_exams.some(b =>
+        b.id === clean.id ||
+        (b.tarih === clean.tarih && getBranchSeriesKey(b) === getBranchSeriesKey(clean) && Math.abs(b.net - clean.net) < 0.01)
+      );
+      if (!exists) {
+        remote.branch_exams.push(clean);
+        addedBranches.push(br);
+      }
+    }
+    if (savedTargets && savedTargets.TYT && savedTargets.AYT) {
+      remote.targets = { TYT: Number(savedTargets.TYT), AYT: Number(savedTargets.AYT) };
+      shareChanged = true;
+    }
+    remote.error_tags = { ...(remote.error_tags || {}), ...errMap };
+
+    return {
+      shareChanged,
+      addExams: addedExams,
+      addBranches: addedBranches,
+      vaultTargets: savedTargets || null
+    };
+  }, `pwa: senkron (${pendingDrafts.length} genel, ${pendingBranches.length} branş)`);
+
+  saveDrafts([]);
+  saveLocalBranches([]);
+  if (savedTargets) localStorage.removeItem(TARGETS_KEY);
+  mergeDraftsIntoData();
+  resetChartMemo();
+  bootDashboard();
+  if (!silent) updateCloudUI();
+  return res;
+}
+
+function openCloudModal() {
+  if (!isOwner()) return;
+  const drawer = document.getElementById("theme-drawer");
+  if (drawer) drawer.classList.add("hidden");
+  document.getElementById("cloud-modal-status").textContent = "";
+  renderCloudModal();
+  document.getElementById("cloud-modal").classList.remove("hidden");
+}
+function closeCloudModal() {
+  document.getElementById("cloud-modal").classList.add("hidden");
+}
+function renderCloudModal() {
+  const host = document.getElementById("cloud-modal-body");
+  if (!host) return;
+  const connected = hasCloudSync();
+  const cfg = getCloudConfig() || {};
+  const pending = getPendingSyncCount();
+  const appRepoName = (cfg.app_repo || "").split("/")[1] || "uygulama-deposu";
+  const vaultRepoName = (cfg.vault_repo || "").split("/")[1] || "kasa-deposu";
+
+  if (connected) {
+    host.innerHTML = `
+      <div class="cloud-status-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <b>☁️ Bağlantı Aktif</b>
+          <span class="tag sage">Hazır</span>
+        </div>
+        <div style="color:var(--fg-soft)">Bu cihazdan eklediğin her genel deneme, branş denemesi, hedef ve hata etiketi AES-256 şifreli olarak doğrudan sisteme işlenir ve diğer yönetici cihazlarına düşer.</div>
+        <div style="font-size:11.5px;color:var(--muted)" class="num">
+          Bekleyen kayıt: <b>${pending}</b> · Son derleme: <b>#${DATA?.build_id || "—"}</b>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" onclick="manualCloudSync()">🔄 Şimdi Senkronla & Yenile</button>
+        <button type="button" class="btn-secondary" onclick="copyDevicePairingLink(this)">📱 Diğer Cihaza Aktar</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);line-height:1.45">
+        <b>Diğer Cihaza Aktar:</b> Telefon ↔ iPad arasında tek tıkla kurulum linki kopyalar. Bu linki <b>yalnızca kendi cihazına</b> gönder, kimseyle paylaşma.
+      </div>
+      <div style="display:flex;justify-content:flex-end">
+        <button type="button" class="mini-action" style="color:var(--terra)" onclick="disconnectCloud()">Bağlantıyı Kes (Bu Cihaz)</button>
+      </div>
+    `;
+  } else {
+    host.innerHTML = `
+      <div class="cloud-status-box">
+        <b>1 dakikada tek seferlik kurulum ($0 ücretsiz)</b>
+        <ol class="cloud-steps">
+          <li>Aşağıdaki butona basıp GitHub'da yeni bir <b>Fine-grained Token</b> oluştur.</li>
+          <li><b>Repository access → Only select repositories</b> seçip <code>${escHtml(appRepoName)}</code> ve <code>${escHtml(vaultRepoName)}</code> depolarını işaretle.</li>
+          <li><b>Permissions → Repository permissions → Contents</b> ayarını <b>Read and write</b> yap, token'ı üretip aşağıya yapıştır.</li>
+        </ol>
+        <div style="margin-top:4px">
+          <a class="mini-action" style="display:inline-flex;text-decoration:none;background:var(--gold);color:var(--gold-fg);border-color:transparent" href="https://github.com/settings/personal-access-tokens/new?name=YKS-Ussu-Senkron&description=YKS+Ussu+direkt+deneme+senkronu" target="_blank" rel="noopener noreferrer">🔑 GitHub Token Sayfasını Aç ↗</a>
+        </div>
+      </div>
+      <div class="f-group">
+        <label class="f-label" for="cloud-pat-input">GitHub Token (yalnızca bu cihazda gizli saklanır)</label>
+        <input id="cloud-pat-input" class="f-input" type="password" placeholder="github_pat_..." autocomplete="off" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" onclick="saveCloudToken()">Test Et & Bağla</button>
+        <button type="button" class="btn-secondary" onclick="closeCloudModal()">Şimdilik Geç</button>
+      </div>
+      ${pending > 0 ? `<div style="font-size:12px;color:var(--gold-strong)">⏳ Bu cihazda <b>${pending}</b> bekleyen kayıt var — bağlanır bağlanmaz hepsi otomatik işlenecek.</div>` : ""}
+    `;
+  }
+}
+
+async function saveCloudToken() {
+  const inp = document.getElementById("cloud-pat-input");
+  const st = document.getElementById("cloud-modal-status");
+  const token = (inp?.value || "").trim();
+  const cfg = getCloudConfig();
+  if (!token) {
+    st.style.color = "var(--terra)";
+    st.textContent = "Önce GitHub token'ını yapıştır.";
+    return;
+  }
+  if (!cfg || !cfg.app_repo) {
+    st.style.color = "var(--terra)";
+    st.textContent = "Bulut depo bilgisi bulunamadı. Sayfayı yenileyip tekrar dene.";
+    return;
+  }
+  st.style.color = "var(--muted)";
+  st.textContent = "Bağlantı ve yazma yetkisi test ediliyor...";
+  try {
+    const res = await fetch(`https://api.github.com/repos/${cfg.app_repo}`, {
+      headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" },
+      cache: "no-store"
+    });
+    if (!res.ok) throw new Error("Token geçersiz veya depo erişimi yok (" + res.status + ").");
+    const info = await res.json();
+    if (info.permissions && info.permissions.push === false) {
+      throw new Error("Token'da 'Contents: Read and write' izni açık değil.");
+    }
+    localStorage.setItem(GH_TOKEN_KEY, token);
+    updateCloudUI();
+    if (getPendingSyncCount() > 0) {
+      st.textContent = "✓ Bağlandı! Bekleyen kayıtlar sisteme işleniyor...";
+      await flushPendingToCloud({ silent: true });
+    }
+    renderCloudModal();
+    st.style.color = "var(--sage)";
+    st.textContent = "✓ Bulut senkron bağlandı! Artık her kayıt tüm cihazlara otomatik işlenir.";
+  } catch (e) {
+    st.style.color = "var(--terra)";
+    st.textContent = "⚠️ " + (e.message || "Bağlantı kurulamadı.");
+  }
+}
+
+function disconnectCloud() {
+  localStorage.removeItem(GH_TOKEN_KEY);
+  updateCloudUI();
+  renderCloudModal();
+  const st = document.getElementById("cloud-modal-status");
+  if (st) {
+    st.style.color = "var(--muted)";
+    st.textContent = "Bu cihazın bulut bağlantısı kesildi.";
+  }
+}
+
+async function manualCloudSync() {
+  const st = document.getElementById("cloud-modal-status");
+  if (st) { st.style.color = "var(--muted)"; st.textContent = "☁️ Senkronize ediliyor..."; }
+  try {
+    if (getPendingSyncCount() > 0) {
+      await flushPendingToCloud({ silent: false });
+    }
+    const ownerKey = (localStorage.getItem(STORAGE_KEY) || "").trim();
+    const freshBundle = await fetchLatestOwnerBundleFromApi();
+    if (freshBundle && ownerKey) {
+      const decoded = await decryptBundle(freshBundle, ownerKey);
+      DATA = decoded;
+      baseExams = [...(decoded.exams || [])];
+      baseTargets = { TYT: decoded.targets.TYT, AYT: decoded.targets.AYT };
+      if (decoded.error_tags) saveErrorTagsMap({ ...decoded.error_tags, ...loadErrorTagsMap() });
+      resetChartMemo();
+      bootDashboard();
+    }
+    renderCloudModal();
+    if (st) {
+      st.style.color = "var(--sage)";
+      st.textContent = `✓ Güncel! (${DATA.exams.length} genel · ${(DATA.branch_exams || []).length} branş)`;
+    }
+  } catch (e) {
+    if (st) { st.style.color = "var(--terra)"; st.textContent = "⚠️ " + (e.message || "Senkron başarısız."); }
+  }
+}
+
+async function copyDevicePairingLink(btnEl) {
+  const ownerKey = (localStorage.getItem(STORAGE_KEY) || "").trim();
+  const token = getCloudToken();
+  if (!ownerKey || !token) return;
+  const base = location.origin + location.pathname;
+  const url = `${base}#k=${encodeURIComponent(ownerKey)}&t=${encodeURIComponent(token)}`;
+  const orig = btnEl ? btnEl.textContent : "";
+  try {
+    await navigator.clipboard.writeText(url);
+    if (btnEl) {
+      btnEl.textContent = "✓ Kopyalandı (Gizli Tut!)";
+      setTimeout(() => { btnEl.textContent = orig; }, 2600);
+    }
+  } catch (_) {
+    prompt("Sadece kendi diğer cihazında aç (gizli link):", url);
+  }
 }
 
 // --- Feature #5: Error Tags Persistence & Live Toggling (Owner-Only) ---
@@ -2045,6 +2915,17 @@ function toggleExamErrorTag(id, tagId) {
   const found = DATA && DATA.exams.find(x => x.id === id);
   if (found) renderInspect(found);
   if (state.view === "TYT" || state.view === "AYT") renderErrorAnalytics(state.view);
+  if (hasCloudSync() && navigator.onLine !== false) {
+    clearTimeout(errSyncTimer);
+    errSyncTimer = setTimeout(() => {
+      const latestMap = loadErrorTagsMap();
+      pushCloudMutation(remote => {
+        remote.error_tags = { ...(remote.error_tags || {}), ...latestMap };
+        if (!latestMap[id]) delete remote.error_tags[id];
+        return { shareChanged: false };
+      }, `pwa: hata etiketi güncellendi (${id})`).catch(() => {});
+    }, 1500);
+  }
 }
 
 function renderErrorAnalytics(tur) {
@@ -2078,7 +2959,7 @@ function renderErrorAnalytics(tur) {
         <h2 class="section-title serif">🔍 Hata Etiketi Mini Analizi (${tur}) 🔐</h2>
         <p class="section-sub">${taggedExamCount ? `${taggedExamCount} etiketli sınav/branş kaydından net kaybı dağılımı` : "Grafikte herhangi bir denemeye dokunup alttaki hata etiketlerini işaretle"}</p>
       </div>
-      ${taggedExamCount ? `<span class="tag gold">${taggedExamCount} kayıt</span>` : `<span class="tag">Hazır</span>`}
+      ${taggedExamCount ? `<span class="tag terra">${taggedExamCount} kayıt</span>` : `<span class="tag">Hazır</span>`}
     </div>
     ${!taggedExamCount ? `
       <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
@@ -2092,7 +2973,7 @@ function renderErrorAnalytics(tur) {
               <span><b>${r.icon} ${r.label}</b></span>
               <span class="num"><b>${r.count}</b> kez <span style="color:var(--muted)">(%${r.pct})</span></span>
             </div>
-            <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${r.pct}%;background:${r.id === top.id ? 'var(--s2)' : 'var(--s1)'}"></div></div>
+            <div class="sbar-bg tall"><div class="sbar-fill-new" style="width:${r.pct}%;background:${r.id === top.id ? 'var(--terra)' : 'var(--c1)'}"></div></div>
           </div>
         `).join("")}
       </div>
@@ -2103,7 +2984,7 @@ function renderErrorAnalytics(tur) {
   `;
 }
 
-// --- Feature #2: Branch Exam Tracker (Strictly Isolated from General Timelines) ---
+// --- Feature #2: Branch Exam Tracker & Dynamic Per-Series Progress Charts ---
 function loadLocalBranches() {
   try { return JSON.parse(localStorage.getItem(BRANCH_KEY) || "[]"); }
   catch (_) { return []; }
@@ -2115,77 +2996,312 @@ function getAllBranches(group) {
   if (!isOwner()) return [];
   const synced = (DATA && Array.isArray(DATA.branch_exams)) ? DATA.branch_exams : [];
   const local = loadLocalBranches().filter(lb =>
-    !synced.some(sb => sb.tarih === lb.tarih && sb.dersKey === lb.dersKey && Math.abs(sb.net - lb.net) < 0.01)
+    !synced.some(sb => sb.id === lb.id || (sb.tarih === lb.tarih && getBranchSeriesKey(sb) === getBranchSeriesKey(lb) && Math.abs(sb.net - lb.net) < 0.01))
   );
-  let all = [...synced, ...local];
-  if (group) all = all.filter(b => b.group === group);
+  let all = [...synced, ...local].map(b => ({
+    ...b,
+    seri: (b.seri || "Genel").trim() || "Genel",
+    seriesKey: getBranchSeriesKey(b),
+    seriesTitle: getBranchSeriesTitle(b)
+  }));
+  if (group && group !== "ALL") all = all.filter(b => b.group === group);
   return all.sort((a, b) => (b.tarih + b.id).localeCompare(a.tarih + a.id));
 }
-function deleteLocalBranch(id) {
-  if (!isOwner()) return;
-  saveLocalBranches(loadLocalBranches().filter(b => b.id !== id));
+
+async function deleteBranchExam(id) {
+  if (!isOwner() || !id) return;
+  const localList = loadLocalBranches();
+  const isLocal = localList.some(b => b.id === id);
+  if (isLocal) saveLocalBranches(localList.filter(b => b.id !== id));
   const map = loadErrorTagsMap();
   if (map[id]) { delete map[id]; saveErrorTagsMap(map); }
-  if (state.view === "TYT" || state.view === "AYT") {
-    renderBranchSection(state.view);
+  if (DATA && Array.isArray(DATA.branch_exams)) {
+    DATA.branch_exams = DATA.branch_exams.filter(b => b.id !== id);
+  }
+  if (state.branchSelectedId === id) state.branchSelectedId = null;
+  refreshActiveBranchView();
+  updateCloudUI();
+  if (!isLocal && hasCloudSync() && navigator.onLine !== false) {
+    try {
+      await pushCloudMutation(remote => {
+        remote.branch_exams = (remote.branch_exams || []).filter(b => b.id !== id);
+        if (remote.error_tags && remote.error_tags[id]) delete remote.error_tags[id];
+        return { shareChanged: false, deleteIds: [id] };
+      }, `pwa: branş denemesi silindi (${id})`);
+    } catch (_) {}
+  }
+}
+
+function setBranchFilter(key) {
+  state.branchFilter = key;
+  state.branchSelectedId = null;
+  state.branchListExpanded = false;
+  tapHaptic(6);
+  refreshActiveBranchView();
+}
+
+function selectBranchPoint(id) {
+  state.branchSelectedId = id;
+  tapHaptic(5);
+  refreshActiveBranchView();
+}
+
+function toggleBranchListExpanded() {
+  state.branchListExpanded = !state.branchListExpanded;
+  refreshActiveBranchView();
+}
+
+function openQuickAddForSeries(dersKey, seri, soru) {
+  openQuickAdd("BRANS");
+  const sel = document.getElementById("q-brans-ders");
+  if (sel && dersKey) sel.value = dersKey;
+  onBranchSubjectChange();
+  const seriInp = document.getElementById("q-brans-seri");
+  if (seriInp) seriInp.value = (seri && seri !== "Genel") ? seri : "";
+  const soruInp = document.getElementById("q-brans-soru");
+  if (soruInp && soru) soruInp.value = String(soru);
+  syncBranchSeriesChipHighlight();
+  renderQuickSubjectFields();
+}
+
+function renderBranchSeriesSvg(itemsChrono, compact, selectedId) {
+  const W = compact ? 360 : Math.max(540, itemsChrono.length * 64 + 80);
+  const H = compact ? 132 : 210;
+  const pad = compact
+    ? { top: 22, right: 18, bottom: 26, left: 32 }
+    : { top: 28, right: 26, bottom: 38, left: 40 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const maxSoru = Math.max(...itemsChrono.map(b => Number(b.soru || 20)), 1);
+  const nets = itemsChrono.map(b => Number(b.net));
+  const rawMin = Math.min(...nets);
+  const rawMax = Math.max(...nets);
+  const span = Math.max(2, rawMax - rawMin);
+  const minVal = Math.max(0, Math.floor(rawMin - Math.max(1.5, span * 0.25)));
+  const maxVal = Math.min(maxSoru, Math.max(minVal + 2, Math.ceil(rawMax + Math.max(1.5, span * 0.2))));
+
+  const xAt = i => itemsChrono.length === 1
+    ? pad.left + plotW / 2
+    : pad.left + (i / (itemsChrono.length - 1)) * plotW;
+  const yAt = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal)) * plotH;
+
+  const gradId = "bg-" + slugifyTr(itemsChrono[0]?.seriesKey || "s") + (compact ? "-c" : "-f");
+  let svg = `<defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--c1)" stop-opacity="0.22"/><stop offset="100%" stop-color="var(--c1)" stop-opacity="0.01"/></linearGradient></defs>`;
+
+  const ticks = compact ? 3 : 4;
+  for (let t = 0; t <= ticks; t++) {
+    const v = minVal + ((maxVal - minVal) * t) / ticks;
+    const y = yAt(v);
+    svg += `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-dasharray="3 3" />`;
+    svg += `<text x="${pad.left - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="var(--muted)" style="font-size:${compact ? 9.5 : 10.5}px">${fmtNum(Math.round(v * 10) / 10)}</text>`;
+  }
+
+  const avgNet = avg(nets);
+  if (avgNet !== null && itemsChrono.length >= 2) {
+    const ay = yAt(avgNet);
+    svg += `<line x1="${pad.left}" y1="${ay.toFixed(1)}" x2="${W - pad.right}" y2="${ay.toFixed(1)}" stroke="var(--gold-strong)" stroke-width="1.3" stroke-dasharray="4 4" opacity="0.8" />`;
+    if (!compact) {
+      svg += `<text x="${W - pad.right}" y="${(ay - 5).toFixed(1)}" text-anchor="end" fill="var(--gold-strong)" style="font-size:10px;font-weight:700">Ort: ${fmtNum(avgNet)}</text>`;
+    }
+  }
+
+  const pts = itemsChrono.map((b, i) => ({ x: xAt(i), y: yAt(Number(b.net)), b }));
+
+  if (pts.length >= 2) {
+    const polyPts = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const areaPts = `${pts[0].x.toFixed(1)},${(pad.top + plotH).toFixed(1)} ${polyPts} ${pts[pts.length - 1].x.toFixed(1)},${(pad.top + plotH).toFixed(1)}`;
+    svg += `<polygon points="${areaPts}" fill="url(#${gradId})" />`;
+    svg += `<polyline fill="none" stroke="var(--c1)" stroke-width="${compact ? 2.2 : 2.6}" stroke-linejoin="round" stroke-linecap="round" points="${polyPts}" />`;
+  }
+
+  pts.forEach((p, idx) => {
+    const isSel = !compact && p.b.id === selectedId;
+    const isLast = idx === pts.length - 1;
+    const r = compact ? (isLast ? 4.2 : 3.2) : (isSel ? 6.5 : 4.8);
+    const fill = isSel ? "var(--terra)" : (isLast ? "var(--gold-strong)" : "var(--c1)");
+    const showVal = !compact || pts.length <= 7 || isLast || idx === 0;
+    const clickAttr = compact ? "" : ` style="cursor:pointer" onclick="selectBranchPoint('${p.b.id}')"`;
+
+    svg += `<g${clickAttr}>`;
+    if (!compact) svg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="16" fill="transparent" />`;
+    svg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${fill}" stroke="var(--card)" stroke-width="1.8" />`;
+    if (showVal) {
+      svg += `<text x="${p.x.toFixed(1)}" y="${(p.y - (compact ? 7 : 10)).toFixed(1)}" text-anchor="middle" fill="${isSel ? 'var(--terra)' : 'var(--fg)'}" style="font-size:${compact ? 9.5 : 11}px;font-weight:700">${fmtNum(p.b.net)}</text>`;
+    }
+    const showDate = !compact || pts.length <= 5 || idx === 0 || isLast;
+    if (showDate) {
+      const lbl = p.b.ad && !compact && p.b.ad.length <= 10 ? p.b.ad : fmtDateShort(p.b.tarih).replace(/\s*'\d+/, "");
+      svg += `<text x="${p.x.toFixed(1)}" y="${(H - (compact ? 7 : 12)).toFixed(1)}" text-anchor="middle" fill="var(--muted)" style="font-size:${compact ? 9 : 10}px">${escHtml(lbl)}</text>`;
+    }
+    svg += `</g>`;
+  });
+
+  if (pts.length === 1 && compact) {
+    svg += `<text x="${(pad.left + plotW / 2).toFixed(1)}" y="${(pad.top + plotH - 6).toFixed(1)}" text-anchor="middle" fill="var(--muted)" style="font-size:9.5px">2. denemeyi ekleyince eğri çizilir</text>`;
+  }
+
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;min-width:${compact ? 240 : Math.min(W, 480)}px;height:auto;display:block">${svg}</svg>`;
+}
+
+function refreshActiveBranchView() {
+  if (state.view === "ALL") {
+    renderBranchSection("ALL", "overview-branch-section");
+  } else if (state.view === "TYT" || state.view === "AYT") {
+    renderBranchSection(state.view, "branch-section");
     renderErrorAnalytics(state.view);
   }
 }
-function setBranchFilter(key) {
-  state.branchFilter = key;
-  if (state.view === "TYT" || state.view === "AYT") renderBranchSection(state.view);
-}
 
-function renderBranchSection(tur) {
-  const host = document.getElementById("branch-section");
+function renderBranchSection(tur, targetHostId) {
+  const host = document.getElementById(targetHostId || "branch-section");
   if (!host) return;
   if (!isOwner()) { host.classList.add("hidden"); return; }
   host.classList.remove("hidden");
 
-  const all = getAllBranches(tur);
-  const subjectsPresent = [...new Set(all.map(b => b.dersKey))];
-  if (state.branchFilter !== "ALL" && !subjectsPresent.includes(state.branchFilter)) {
+  const scope = tur || "ALL";
+  const all = getAllBranches(scope);
+  // Group into distinct dynamic series (e.g., "TYT Mat · İlk 12 Konu", "TYT Paragraf", etc.)
+  const seriesMap = new Map();
+  for (const b of all) {
+    if (!seriesMap.has(b.seriesKey)) {
+      seriesMap.set(b.seriesKey, {
+        key: b.seriesKey,
+        title: b.seriesTitle,
+        dersKey: b.dersKey,
+        seri: b.seri,
+        defaultSoru: b.soru,
+        itemsDesc: []
+      });
+    }
+    seriesMap.get(b.seriesKey).itemsDesc.push(b);
+  }
+  const seriesList = [...seriesMap.values()].map(s => {
+    const chrono = [...s.itemsDesc].sort((a, b) => (a.tarih + a.id).localeCompare(b.tarih + b.id));
+    const latest = chrono[chrono.length - 1];
+    const prev = chrono.length >= 2 ? chrono[chrono.length - 2] : null;
+    const delta = prev ? Math.round((latest.net - prev.net) * 100) / 100 : null;
+    const best = chrono.reduce((a, b) => b.net > a.net ? b : a);
+    const mean = avg(chrono.map(x => x.net));
+    const pct = avg(chrono.map(x => x.soru > 0 ? (x.net / x.soru) * 100 : null));
+    return { ...s, chrono, latest, delta, best, mean, pct };
+  });
+
+  if (state.branchFilter !== "ALL" && !seriesMap.has(state.branchFilter)) {
     state.branchFilter = "ALL";
   }
-  const filtered = state.branchFilter === "ALL" ? all : all.filter(b => b.dersKey === state.branchFilter);
+
+  const activeSeries = state.branchFilter !== "ALL" ? seriesList.find(s => s.key === state.branchFilter) : null;
+  const filtered = activeSeries ? activeSeries.itemsDesc : all;
   const avgNet = avg(filtered.map(b => b.net));
   const avgPct = avg(filtered.map(b => b.soru > 0 ? (b.net / b.soru) * 100 : null));
   const best = filtered.length ? filtered.reduce((a, b) => (b.net / (b.soru || 1)) > (a.net / (a.soru || 1)) ? b : a) : null;
   const durations = filtered.map(b => b.sure).filter(x => x !== null && x !== undefined && x > 0);
   const avgDur = durations.length ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length) : null;
-
-  const subjectName = key => (BRANCH_SUBJECTS.find(s => s.key === key)?.label || key).replace(/^(TYT|AYT)\s+/, "");
   const errMap = loadErrorTagsMap();
-  const tgtRatio = DATA.targets[tur] / (tur === "TYT" ? 120 : 80);
-  const bestLvl = best ? getTargetLevel(best.net, best.soru * tgtRatio) : null;
+
+  let focusHtml = "";
+  if (activeSeries) {
+    const selItem = activeSeries.chrono.find(x => x.id === state.branchSelectedId) || activeSeries.latest;
+    const selPct = selItem.soru > 0 ? Math.round((selItem.net / selItem.soru) * 100) : 0;
+    const selDy = (selItem.dogru !== null && selItem.dogru !== undefined) ? ` · ${selItem.dogru}D ${selItem.yanlis ?? 0}Y` : "";
+    const selTags = errMap[selItem.id] || selItem.tags || [];
+    focusHtml = `
+      <div class="branch-focus-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="mini-action" onclick="setBranchFilter('ALL')">← Tüm Seriler</button>
+            <b style="font-size:14.5px">${escHtml(activeSeries.title)}</b>
+            <span class="tag gold">${activeSeries.chrono.length} deneme</span>
+          </div>
+          <button type="button" class="mini-action" style="background:var(--gold);color:var(--gold-fg);border-color:transparent" onclick="openQuickAddForSeries('${activeSeries.dersKey}','${escHtml(activeSeries.seri).replace(/'/g, "\\'")}',${activeSeries.defaultSoru})">+ Bu Seriye Ekle</button>
+        </div>
+        <div class="branch-chart-wrap">${renderBranchSeriesSvg(activeSeries.chrono, false, selItem.id)}</div>
+        <div class="inspect-bar" style="margin-top:0">
+          <div style="min-width:0">
+            <div style="font-weight:700;font-size:13px">${escHtml(selItem.yayin)}${selItem.ad ? " — " + escHtml(selItem.ad) : ""} <span style="color:var(--muted);font-weight:500">· ${fmtDateShort(selItem.tarih)}</span></div>
+            <div style="font-size:11.5px;color:var(--muted)" class="num">
+              <b>${fmtNum(selItem.net)} / ${selItem.soru}</b> (%${selPct})${selDy}${selItem.sure ? ` · ⏱️ ${selItem.sure} dk` : ""}${selItem.notlar ? ` · ${escHtml(selItem.notlar)}` : ""}
+            </div>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            ${selTags.map(tid => { const td = ERROR_TAGS.find(x => x.id === tid); return td ? `<span class="tag terra" style="font-size:10.5px;padding:2px 8px">${td.icon} ${td.label}</span>` : ""; }).join("")}
+            <button type="button" class="mini-action" style="padding:3px 8px;font-size:10.5px" onclick="deleteBranchExam('${selItem.id}')">Sil</button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (seriesList.length) {
+    focusHtml = `
+      <div class="branch-series-grid">
+        ${seriesList.map(s => {
+          const dTxt = s.delta !== null
+            ? `<span class="tag ${s.delta >= 0 ? 'sage' : 'terra'}" style="font-size:10.5px">${s.delta >= 0 ? "+" : ""}${fmtNum(s.delta)} ${s.delta >= 0 ? "↑" : "↓"}</span>`
+            : `<span class="tag gold" style="font-size:10.5px">${fmtNum(s.latest.net)}/${s.latest.soru}</span>`;
+          return `
+            <div class="branch-series-card" onclick="setBranchFilter('${s.key}')">
+              <div class="branch-series-head">
+                <div style="min-width:0">
+                  <div class="branch-series-title">${escHtml(s.title)}</div>
+                  <div class="branch-series-sub num">${s.chrono.length} deneme · Ort ${fmtNum(s.mean)}/${s.latest.soru} (%${s.pct !== null ? Math.round(s.pct) : "—"})</div>
+                </div>
+                ${dTxt}
+              </div>
+              <div class="branch-chart-wrap">${renderBranchSeriesSvg(s.chrono, true, null)}</div>
+              <div class="branch-series-foot num">
+                <span>Rekor: <b style="color:var(--sage)">${fmtNum(s.best.net)}</b> · Son: <b>${fmtNum(s.latest.net)}</b></span>
+                <span style="color:var(--gold-strong);font-weight:700">Grafiği Aç →</span>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  const shownList = state.branchListExpanded ? filtered : filtered.slice(0, 5);
 
   host.innerHTML = `
     <div class="section-head">
       <div>
-        <h2 class="section-title serif">📚 ${tur} Branş Denemeleri (${all.length}) 🔐</h2>
-        <p class="section-sub">Genel ${tur === "TYT" ? "120" : "80"} soruluk grafiğe karışmadan ayrı takip edilir</p>
+        <h2 class="section-title serif">📚 ${scope === "ALL" ? "Branş Denemeleri & Seri Grafikleri" : scope + " Branş Denemeleri & Seri Grafikleri"} (${all.length}) 🔐</h2>
+        <p class="section-sub">Her branş serisi (örn. ${scope === "AYT" ? "AYT Mat · LTİ, Fizik Mekanik" : "TYT Mat · İlk 12 Konu, Paragraf"}) kendi ayrı grafiğini açar</p>
       </div>
       <button type="button" class="mini-action" style="background:var(--gold);color:var(--gold-fg);border-color:transparent" onclick="openQuickAdd('BRANS')">+ Branş Ekle</button>
     </div>
 
     ${!all.length ? `
-      <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
-        Henüz <b>${tur}</b> branş denemesi girilmedi. Sağ üstteki <b>+ Branş Ekle</b> butonuyla Paragraf, Geometri, Matematik veya Fen branş denemelerini (Net veya D/Y olarak) ekleyebilirsin.
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:12.5px;color:var(--muted);line-height:1.55">
+          Henüz ${scope === "ALL" ? "" : `<b>${scope}</b> `}branş denemesi eklenmedi. Yeni bir branş serisi girdiğinde (örneğin <b>${scope === "AYT" ? "AYT Mat · LTİ" : "TYT Mat · İlk 12 Konu"}</b>) burada otomatik olarak o seriye özel gelişim grafiği oluşur.
+        </div>
+        <div class="chip-row">
+          ${scope !== "AYT" ? `
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('TYT_MAT','İlk 12 Konu',12)">+ TYT Mat · İlk 12 Konu</button>
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('TYT_MAT','Problemler',12)">+ TYT Mat · Problemler</button>
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('TYT_TR','Paragraf',20)">+ TYT Paragraf</button>
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('TYT_FEN','Genel',20)">+ TYT Fen</button>
+          ` : `
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('AYT_MAT','Genel',40)">+ AYT Matematik</button>
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('AYT_FIZ','Genel',14)">+ AYT Fizik</button>
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('AYT_KIM','Organik Kimya',12)">+ AYT Organik Kimya</button>
+            <button type="button" class="chip-btn" onclick="openQuickAddForSeries('AYT_BIY','Sistemler',12)">+ AYT Biyoloji</button>
+          `}
+        </div>
       </div>
     ` : `
       <div class="chip-row" style="margin-bottom:12px">
-        <button type="button" class="chip-btn" data-active="${state.branchFilter==='ALL'}" onclick="setBranchFilter('ALL')">Tümü (${all.length})</button>
-        ${subjectsPresent.map(k => {
-          const cnt = all.filter(b => b.dersKey === k).length;
-          return `<button type="button" class="chip-btn" data-active="${state.branchFilter===k}" onclick="setBranchFilter('${k}')">${escHtml(subjectName(k))} (${cnt})</button>`;
-        }).join("")}
+        <button type="button" class="chip-btn" data-active="${state.branchFilter==='ALL'}" onclick="setBranchFilter('ALL')">Tümü (${seriesList.length} seri · ${all.length})</button>
+        ${seriesList.map(s => `<button type="button" class="chip-btn" data-active="${state.branchFilter===s.key}" onclick="setBranchFilter('${s.key}')">${escHtml(s.title)} (${s.chrono.length})</button>`).join("")}
       </div>
+
+      ${focusHtml}
 
       <div class="grid-4" style="margin-bottom:12px">
         <div class="kpi-mini">
           <div class="kpi-mini-label">Branş Kaydı</div>
           <div class="kpi-mini-val num">${filtered.length}</div>
-          <div class="kpi-mini-sub">${state.branchFilter === "ALL" ? tur + " genel" : escHtml(subjectName(state.branchFilter))}</div>
+          <div class="kpi-mini-sub">${activeSeries ? escHtml(activeSeries.title) : `${seriesList.length} aktif seri`}</div>
         </div>
         <div class="kpi-mini">
           <div class="kpi-mini-label">Ortalama Net</div>
@@ -2194,7 +3310,7 @@ function renderBranchSection(tur) {
         </div>
         <div class="kpi-mini">
           <div class="kpi-mini-label">En Yüksek</div>
-          <div class="kpi-mini-val num" style="color:${bestLvl ? bestLvl.color : 'var(--fg)'}">${best ? fmtNum(best.net) + "/" + best.soru : "—"}</div>
+          <div class="kpi-mini-val num" style="color:var(--sage)">${best ? fmtNum(best.net) + "/" + best.soru : "—"}</div>
           <div class="kpi-mini-sub">${best ? escHtml(best.yayin) : "—"}</div>
         </div>
         <div class="kpi-mini">
@@ -2205,9 +3321,8 @@ function renderBranchSection(tur) {
       </div>
 
       <div class="branch-list">
-        ${filtered.slice(0, 20).map(b => {
+        ${shownList.map(b => {
           const pct = b.soru > 0 ? Math.max(0, Math.min(100, Math.round((b.net / b.soru) * 100))) : 0;
-          const bLvl = getTargetLevel(b.net, b.soru * tgtRatio);
           const bTags = (errMap[b.id] || b.tags || []);
           const dyTxt = (b.dogru !== null && b.dogru !== undefined) ? ` · ${b.dogru}D ${b.yanlis ?? 0}Y` : "";
           return `
@@ -2215,8 +3330,9 @@ function renderBranchSection(tur) {
               <div class="branch-top">
                 <div style="min-width:0">
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span class="tag gold">${escHtml(subjectName(b.dersKey))}</span>
+                    <span class="tag gold">${escHtml(b.seriesTitle)}</span>
                     <b>${escHtml(b.yayin)}${b.ad ? " — " + escHtml(b.ad) : ""}</b>
+                    ${b.local ? '<span class="tag sage" style="font-size:10px;padding:1px 6px">⏳ Bekliyor</span>' : ""}
                   </div>
                   <div class="branch-meta num" style="margin-top:3px">
                     <span>${b.tarih}</span>
@@ -2226,21 +3342,26 @@ function renderBranchSection(tur) {
                   </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px">
-                  <div class="branch-net num" style="color:${bLvl.color}">${fmtNum(b.net)} <span style="font-size:11.5px;color:var(--muted);font-weight:600">/ ${b.soru} (%${pct})</span></div>
-                  ${b.local ? `<button type="button" class="mini-action" style="padding:3px 8px;font-size:10.5px" onclick="deleteLocalBranch('${b.id}')">Sil</button>` : ""}
+                  <div class="branch-net num">${fmtNum(b.net)} <span style="font-size:11.5px;color:var(--muted);font-weight:600">/ ${b.soru} (%${pct})</span></div>
+                  <button type="button" class="mini-action" style="padding:3px 8px;font-size:10.5px" onclick="deleteBranchExam('${b.id}')">Sil</button>
                 </div>
               </div>
-              <div class="sbar-bg"><div class="sbar-fill-new" style="width:${pct}%;background:${bLvl.bar}"></div></div>
-              ${bTags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap">${bTags.map(tid => { const td = ERROR_TAGS.find(x => x.id === tid); return td ? `<span class="tag" style="font-size:10.5px;padding:2px 8px">${td.icon} ${td.label}</span>` : ""; }).join("")}</div>` : ""}
+              <div class="sbar-bg"><div class="sbar-fill-new" style="width:${pct}%"></div></div>
+              ${bTags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap">${bTags.map(tid => { const td = ERROR_TAGS.find(x => x.id === tid); return td ? `<span class="tag terra" style="font-size:10.5px;padding:2px 8px">${td.icon} ${td.label}</span>` : ""; }).join("")}</div>` : ""}
             </div>
           `;
         }).join("")}
       </div>
+      ${filtered.length > 5 ? `
+        <div style="margin-top:10px;text-align:center">
+          <button type="button" class="mini-action" onclick="toggleBranchListExpanded()">${state.branchListExpanded ? "Daha Az Göster ▴" : `Tüm Kayıtları Göster (${filtered.length}) ▾`}</button>
+        </div>
+      ` : ""}
     `}
   `;
 }
 
-// --- Upgraded Quick Exam Modal (TYT / AYT / Branş × Net / D-Y + Error Tags) ---
+// --- Upgraded Quick Exam Modal (TYT / AYT / Branş + Series × Net / D-Y + Error Tags + Direct Cloud Sync) ---
 function populateBranchSelect() {
   const sel = document.getElementById("q-brans-ders");
   if (!sel || sel.options.length > 0) return;
@@ -2254,10 +3375,53 @@ function getSelectedBranchSpec() {
   return BRANCH_SUBJECTS.find(s => s.key === key) || BRANCH_SUBJECTS[0];
 }
 
+function renderBranchSeriesChips() {
+  const host = document.getElementById("q-brans-seri-chips");
+  if (!host) return;
+  const sp = getSelectedBranchSpec();
+  const presets = BRANCH_SERIES_PRESETS[sp.key] || [{ label: "Genel", soru: sp.max }];
+  // Also include any custom series user already created for this subject
+  const existing = getAllBranches().filter(b => b.dersKey === sp.key);
+  const seen = new Set(presets.map(p => slugifyTr(p.label)));
+  const combined = [...presets];
+  for (const ex of existing) {
+    const sl = slugifyTr(ex.seri);
+    if (sl && !seen.has(sl)) {
+      seen.add(sl);
+      combined.push({ label: ex.seri, soru: ex.soru });
+    }
+  }
+  const curVal = slugifyTr(document.getElementById("q-brans-seri")?.value || "genel") || "genel";
+  host.innerHTML = combined.map(p => {
+    const isAct = slugifyTr(p.label) === curVal;
+    return `<button type="button" class="chip-btn" data-sp="${escHtml(p.label)}" data-active="${isAct}" onclick="pickBranchSeriesPreset('${escHtml(p.label).replace(/'/g, "\\'")}',${p.soru})">${escHtml(p.label)} (${p.soru})</button>`;
+  }).join("");
+}
+
+function pickBranchSeriesPreset(label, soru) {
+  const inp = document.getElementById("q-brans-seri");
+  if (inp) inp.value = label === "Genel" ? "" : label;
+  const soruInp = document.getElementById("q-brans-soru");
+  if (soruInp && soru) soruInp.value = String(soru);
+  syncBranchSeriesChipHighlight();
+  renderQuickSubjectFields();
+  recalcQuickTotal();
+}
+
+function syncBranchSeriesChipHighlight() {
+  const curVal = slugifyTr(document.getElementById("q-brans-seri")?.value || "genel") || "genel";
+  document.querySelectorAll("#q-brans-seri-chips [data-sp]").forEach(el => {
+    el.dataset.active = String(slugifyTr(el.dataset.sp) === curVal);
+  });
+}
+
 function onBranchSubjectChange() {
   const sp = getSelectedBranchSpec();
   const soruInp = document.getElementById("q-brans-soru");
   if (soruInp) soruInp.value = String(sp.max);
+  const seriInp = document.getElementById("q-brans-seri");
+  if (seriInp) seriInp.value = "";
+  renderBranchSeriesChips();
   renderQuickSubjectFields();
   recalcQuickTotal();
 }
@@ -2266,7 +3430,9 @@ function getQuickSubjectSpecs() {
   if (quickTur === "BRANS") {
     const sp = getSelectedBranchSpec();
     const maxSoru = Math.max(1, parseInt(document.getElementById("q-brans-soru")?.value, 10) || sp.max);
-    return [{ key: "brans", id: "qs-brans", label: sp.label, max: maxSoru }];
+    const seri = (document.getElementById("q-brans-seri")?.value || "").trim();
+    const lbl = seri && seri.toLowerCase() !== "genel" ? `${sp.short} · ${seri}` : sp.label;
+    return [{ key: "brans", id: "qs-brans", label: lbl, max: maxSoru }];
   }
   if (quickTur === "TYT") {
     return [
@@ -2292,9 +3458,9 @@ function renderQuickSubjectFields() {
       <div class="dy-list">
         ${specs.map(f => `
           <div class="dy-row" id="dyrow-${f.key}">
-            <div class="dy-subj">${f.label}<small>Max ${f.max} soru</small></div>
-            <input id="${f.id}-d" class="dy-inp num" type="number" min="0" max="${f.max}" step="1" placeholder="D" aria-label="${f.label} Doğru" oninput="recalcQuickTotal()" />
-            <input id="${f.id}-y" class="dy-inp num" type="number" min="0" max="${f.max}" step="1" placeholder="Y" aria-label="${f.label} Yanlış" oninput="recalcQuickTotal()" />
+            <div class="dy-subj">${escHtml(f.label)}<small>Max ${f.max} soru</small></div>
+            <input id="${f.id}-d" class="dy-inp num" type="number" min="0" max="${f.max}" step="1" placeholder="D" aria-label="${escHtml(f.label)} Doğru" oninput="recalcQuickTotal()" />
+            <input id="${f.id}-y" class="dy-inp num" type="number" min="0" max="${f.max}" step="1" placeholder="Y" aria-label="${escHtml(f.label)} Yanlış" oninput="recalcQuickTotal()" />
             <div class="dy-net-badge num" id="dynet-${f.key}">— net</div>
           </div>
         `).join("")}
@@ -2303,7 +3469,7 @@ function renderQuickSubjectFields() {
   } else {
     host.innerHTML = specs.map(f => `
       <div class="f-group">
-        <label class="f-label" for="${f.id}">${f.label} (${f.max})</label>
+        <label class="f-label" for="${f.id}">${escHtml(f.label)} (${f.max})</label>
         <input id="${f.id}" class="f-input num" type="number" step="0.25" max="${f.max}" placeholder="Net" oninput="recalcQuickTotal()" />
       </div>
     `).join("");
@@ -2339,20 +3505,19 @@ function setQuickTur(t) {
   document.getElementById("q-tur-brans").dataset.active = (t === "BRANS");
   const brBox = document.getElementById("q-branch-box");
   const geoWrap = document.getElementById("q-geo-wrap");
-  const saveBtn = document.getElementById("q-save-btn");
   if (t === "BRANS") {
     populateBranchSelect();
     if (brBox) brBox.classList.remove("hidden");
     if (geoWrap) geoWrap.classList.add("hidden");
-    if (saveBtn) saveBtn.textContent = "Branşa Kaydet";
     const sp = getSelectedBranchSpec();
     const soruInp = document.getElementById("q-brans-soru");
     if (soruInp && !soruInp.value) soruInp.value = String(sp.max);
+    renderBranchSeriesChips();
   } else {
     if (brBox) brBox.classList.add("hidden");
     if (geoWrap) geoWrap.classList.remove("hidden");
-    if (saveBtn) saveBtn.textContent = "Grafikte Gör (Taslak)";
   }
+  updateQuickModalSyncUI();
   renderQuickSubjectFields();
   document.getElementById("q-toplam").value = "";
 }
@@ -2418,6 +3583,8 @@ function openQuickAdd(initialTur) {
   document.getElementById("q-not").value = "";
   const sureEl = document.getElementById("q-brans-sure");
   if (sureEl) sureEl.value = "";
+  const seriEl = document.getElementById("q-brans-seri");
+  if (seriEl) seriEl.value = "";
   document.getElementById("quick-status").textContent = "";
   quickErrorTags = [];
   renderQuickErrorTags();
@@ -2432,6 +3599,7 @@ function openQuickAdd(initialTur) {
   const targetTur = initialTur || (state.view === "AYT" ? "AYT" : "TYT");
   setQuickTur(targetTur);
   if (targetTur === "BRANS") onBranchSubjectChange();
+  updateQuickModalSyncUI();
   document.getElementById("quick-modal").classList.remove("hidden");
 }
 
@@ -2453,17 +3621,19 @@ function readQuickForm() {
 
   if (quickTur === "BRANS") {
     const sp = getSelectedBranchSpec();
+    const seri = (document.getElementById("q-brans-seri")?.value || "").trim() || "Genel";
     const soru = Math.max(1, parseInt(document.getElementById("q-brans-soru")?.value, 10) || sp.max);
     const sureRaw = parseInt(document.getElementById("q-brans-sure")?.value, 10);
     const ad = (document.getElementById("q-ad").value || "").trim();
     const bInfo = calc.out.brans || {};
-    return {
+    const rec = {
       isBranch: true,
       id: "BRANS-" + Date.now().toString(36),
       tarih,
       group: sp.group,
       dersKey: sp.key,
       dersLabel: sp.label,
+      seri,
       soru,
       sure: Number.isNaN(sureRaw) ? null : sureRaw,
       yayin,
@@ -2473,15 +3643,19 @@ function readQuickForm() {
       yanlis: bInfo.y ?? null,
       tags: [...quickErrorTags],
       notlar,
-      local: true
+      local: true,
+      source: "pwa"
     };
+    rec.seriesKey = getBranchSeriesKey(rec);
+    rec.seriesTitle = getBranchSeriesTitle(rec);
+    return rec;
   }
 
   const ad = (document.getElementById("q-ad").value || `${quickTur} Denemesi`).trim();
   const geoRaw = parseFloat(document.getElementById("q-geo").value);
   const geo = Number.isNaN(geoRaw) ? null : geoRaw;
   const rec = {
-    id: "TASLAK-" + Date.now().toString(36),
+    id: "PWA-" + Date.now().toString(36),
     tarih,
     sezon: tarih >= "2026-08-01" ? "2026-27" : (tarih >= "2025-07-01" ? "2025-26" : "2024-25"),
     tur: quickTur,
@@ -2490,6 +3664,7 @@ function readQuickForm() {
     geo,
     osym: false,
     draft: true,
+    source: "pwa",
     rank: "Yerel Taslak",
     alt: notlar || "Telefondan hızlı taslak girişi",
     tags: [...quickErrorTags],
@@ -2513,9 +3688,10 @@ function readQuickForm() {
   return rec;
 }
 
-function saveQuickDraft() {
+async function saveQuickDraft() {
   if (!isOwner()) return;
   const st = document.getElementById("quick-status");
+  const saveBtn = document.getElementById("q-save-btn");
   const rec = readQuickForm();
   if (!rec) {
     st.style.color = "var(--terra)";
@@ -2532,26 +3708,54 @@ function saveQuickDraft() {
     map[rec.id] = rec.tags;
     saveErrorTagsMap(map);
   }
+
+  // 1. Instant local update (zero lag, works offline too)
   if (rec.isBranch) {
     const list = loadLocalBranches();
     list.push(rec);
     saveLocalBranches(list);
-    setView(rec.group);
-    renderBranchSection(rec.group);
-    renderErrorAnalytics(rec.group);
-    st.style.color = "var(--sage)";
-    st.textContent = `✓ ${rec.dersLabel} branş kaydı eklendi! (Genel ${rec.group} grafiğine karışmaz)`;
+    state.branchFilter = rec.seriesKey;
+    state.branchSelectedId = rec.id;
+    if (state.view !== "ALL" && state.view !== rec.group) setView(rec.group);
+    refreshActiveBranchView();
+  } else {
+    const drafts = loadDrafts();
+    drafts.push(rec);
+    saveDrafts(drafts);
+    mergeDraftsIntoData();
+    resetChartMemo();
+    bootDashboard();
+    setView(rec.tur);
+  }
+  updateCloudUI();
+
+  // 2. Direct Cloud Sync if configured & online
+  if (hasCloudSync() && navigator.onLine !== false) {
+    if (saveBtn) saveBtn.disabled = true;
+    st.style.color = "var(--muted)";
+    st.textContent = "☁️ Sisteme ve tüm yönetici cihazlarına işleniyor...";
+    try {
+      const res = await flushPendingToCloud({ silent: false });
+      st.style.color = "var(--sage)";
+      if (rec.isBranch) {
+        st.textContent = `☁️ ${rec.seriesTitle} branşı sisteme işlendi!${res && res.vaultSynced ? " (Uygulama + Beyin)" : " (Tüm cihazlarda aktif)"}`;
+      } else {
+        st.textContent = `☁️ ${rec.tur} denemesi sisteme işlendi!${res && res.vaultSynced ? " (Uygulama + Paylaşım + Beyin)" : " (Tüm cihazlarda aktif)"}`;
+      }
+      setTimeout(closeQuickAdd, 1100);
+    } catch (e) {
+      st.style.color = "var(--gold-strong)";
+      st.textContent = `✓ Cihaza kaydedildi (Bulut kuyruğunda: ${e.message || "ağ hatası"})`;
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
     return;
   }
-  const drafts = loadDrafts();
-  drafts.push(rec);
-  saveDrafts(drafts);
-  mergeDraftsIntoData();
-  resetChartMemo();
-  bootDashboard();
-  setView(rec.tur);
+
   st.style.color = "var(--sage)";
-  st.textContent = "✓ Taslak grafiğe eklendi! Kalıcı kayıt için 'Sohbete Kopyala' diyebilirsin.";
+  st.textContent = rec.isBranch
+    ? `✓ ${rec.seriesTitle} eklendi ve grafiği açıldı! (Bulut bağlanınca otomatik işlenir)`
+    : "✓ Grafiğe eklendi! Tüm cihazlara otomatik işlemek için yukarıdan ☁️ Bulut Senkronu açabilirsin.";
 }
 
 async function copyQuickForChat() {
@@ -2572,7 +3776,7 @@ async function copyQuickForChat() {
     const dyPart = rec.dogru !== null ? ` (${rec.dogru}D ${rec.yanlis ?? 0}Y)` : "";
     const surePart = rec.sure ? ` | Süre: ${rec.sure} dk` : "";
     const notPart = rec.notlar ? ` | Not: ${rec.notlar}` : "";
-    msg = `deneme ekle — ${rec.tarih} | ${rec.group}-Brans | ${rec.dersLabel} (${rec.soru} soru) | ${rec.yayin}${rec.ad ? " " + rec.ad : ""} | Net: ${rec.net}${dyPart}${surePart}${tagText}${notPart}`;
+    msg = `deneme ekle — ${rec.tarih} | ${rec.group}-Brans | ${rec.seriesTitle} (${rec.soru} soru) | ${rec.yayin}${rec.ad ? " " + rec.ad : ""} | Net: ${rec.net}${dyPart}${surePart}${tagText}${notPart}`;
   } else {
     const fmtSub = (lbl, key, val) => {
       if (val === null || val === undefined) return `${lbl}: -`;
@@ -2596,14 +3800,29 @@ async function copyQuickForChat() {
   }
 }
 
-function deleteLocalDraft(id) {
-  if (!isOwner()) return;
-  const next = loadDrafts().filter(d => d.id !== id);
-  saveDrafts(next);
+async function deleteExamRecord(id) {
+  if (!isOwner() || !id) return;
+  const localDrafts = loadDrafts();
+  const wasDraft = localDrafts.some(d => d.id === id);
+  if (wasDraft) saveDrafts(localDrafts.filter(d => d.id !== id));
+  if (baseExams) baseExams = baseExams.filter(e => e.id !== id);
+  if (DATA && Array.isArray(DATA.exams)) DATA.exams = DATA.exams.filter(e => e.id !== id);
+  const map = loadErrorTagsMap();
+  if (map[id]) { delete map[id]; saveErrorTagsMap(map); }
   mergeDraftsIntoData();
   resetChartMemo();
   bootDashboard();
+  if (!wasDraft && hasCloudSync() && navigator.onLine !== false) {
+    try {
+      await pushCloudMutation(remote => {
+        remote.exams = (remote.exams || []).filter(e => e.id !== id);
+        if (remote.error_tags && remote.error_tags[id]) delete remote.error_tags[id];
+        return { shareChanged: true, deleteIds: [id] };
+      }, `pwa: deneme silindi (${id})`);
+    } catch (_) {}
+  }
 }
+function deleteLocalDraft(id) { return deleteExamRecord(id); }
 
 // --- Stabilization #4: One-Tap Backup Export (UTF-8 Excel CSV & Full JSON) ---
 function triggerDownload(filename, content, mime) {
