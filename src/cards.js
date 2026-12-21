@@ -66,6 +66,7 @@ function markFc(id, status) {
   const prog = loadFcProgress();
   prog[id] = status;
   saveFcProgress(prog);
+  if (typeof scheduleExtraCloudSync === "function") scheduleExtraCloudSync("cards");
   state.fcRevealed = false;
   const list = getFilteredFlashcards();
   if (status === "good" && state.fcOnlyPending) {
@@ -81,6 +82,7 @@ function resetFcProgress() {
   if (!isOwner()) return;
   if (!confirm("Bu cihazdaki tüm 'Bildim' işaretleri sıfırlansın mı?")) return;
   saveFcProgress({});
+  if (typeof scheduleExtraCloudSync === "function") scheduleExtraCloudSync("cards", true);
   state.fcIndex = 0;
   state.fcRevealed = false;
   const dCards = document.getElementById("dtab-cards");

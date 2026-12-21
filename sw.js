@@ -1,4 +1,4 @@
-const CACHE_NAME = "yks-pano-v29";
+const CACHE_NAME = "yks-pano-v30";
 const FONT_CACHE = "yks-pano-fonts-v1";
 const ASSETS = [
   "./",
@@ -6,8 +6,6 @@ const ASSETS = [
   "./styles.min.css",
   "./app.min.js",
   "./manifest.webmanifest",
-  "./data.enc.json",
-  "./data.share.enc.json",
   "./icon-192.png",
   "./icon-512.png",
   "./apple-touch-icon.png"

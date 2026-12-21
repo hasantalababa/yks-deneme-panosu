@@ -122,8 +122,9 @@ function loadStudySessions() {
   }
 }
 
-function saveStudySessions(arr) {
+function saveStudySessions(arr, skipSync) {
   localStorage.setItem(STUDY_SESSIONS_KEY, JSON.stringify(arr));
+  if (!skipSync && typeof scheduleExtraCloudSync === "function") scheduleExtraCloudSync("study");
 }
 
 function loadCurriculum() {
@@ -151,12 +152,13 @@ function loadCurriculum() {
       done: false
     }));
   }
-  saveCurriculum(fresh);
+  saveCurriculum(fresh, true);
   return fresh;
 }
 
-function saveCurriculum(obj) {
+function saveCurriculum(obj, skipSync) {
   localStorage.setItem(STUDY_CURRICULUM_KEY, JSON.stringify(obj));
+  if (!skipSync && typeof scheduleExtraCloudSync === "function") scheduleExtraCloudSync("study");
 }
 
 function getStudySubjectMeta(key) {

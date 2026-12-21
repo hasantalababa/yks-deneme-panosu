@@ -2710,4 +2710,77 @@ tr:last-child td { border-bottom: none; }
   .collapse-body { padding: 12px 14px 14px; }
 }
 
+/* --- Last 3 Exams Weekly Pulse & Branch vs General Insight --- */
+.recent3-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+@media (min-width: 680px) {
+  .recent3-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.recent3-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.recent3-box:hover { border-color: var(--gold); }
+.recent3-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.recent3-nums {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.recent3-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-weight: 600;
+  font-size: 12px;
+}
+.recent3-chip.is-last {
+  border-color: var(--gold);
+  font-weight: 700;
+}
+.diag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.diag-banner {
+  padding: 10px 13px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  line-height: 1.48;
+  background: color-mix(in srgb, var(--gold) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, var(--border));
+  color: var(--fg-soft);
+}
+.diag-banner.is-warn {
+  background: color-mix(in srgb, var(--terra) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--terra) 30%, var(--border));
+}
+.diag-banner.is-good {
+  background: color-mix(in srgb, var(--sage) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--sage) 30%, var(--border));
+}
+
+
 
