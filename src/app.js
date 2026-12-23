@@ -2456,7 +2456,7 @@ function getPendingSyncCount() {
 }
 function updateCloudUI() {
   const dot = document.getElementById("cloud-dot");
-  const btn = document.getElementById("cloud-btn");
+  const btn = document.getElementById("palette-btn");
   const dBtn = document.getElementById("drawer-cloud-btn");
   const connected = hasCloudSync();
   const pending = getPendingSyncCount();
@@ -2467,11 +2467,15 @@ function updateCloudUI() {
     else if (connected) dot.classList.add("is-on");
   }
   if (btn) {
-    btn.title = cloudSyncing
-      ? "Buluta işleniyor..."
-      : (connected
-          ? (pending > 0 ? `Bulut aktif · ${pending} kayıt senkron bekliyor` : "Bulut Senkron Aktif ✓")
-          : "Bulut Senkronu Kur (Doğrudan Sisteme İşle)");
+    if (!isOwner()) {
+      btn.title = "Ayarlar ve Temalar";
+    } else {
+      btn.title = cloudSyncing
+        ? "Ayarlar ve Temalar · Buluta işleniyor..."
+        : (connected
+            ? (pending > 0 ? `Ayarlar ve Temalar · ${pending} kayıt senkron bekliyor` : "Ayarlar ve Temalar · Bulut Aktif ✓")
+            : "Ayarlar ve Temalar · Bulut Senkronu Kur");
+    }
   }
   if (dBtn) {
     dBtn.textContent = connected
