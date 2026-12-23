@@ -40,7 +40,7 @@ function printDoctorReport(id) {
   const findings = Array.isArray(rep.findings) ? rep.findings : [];
   const vitals = Array.isArray(rep.vitals) ? rep.vitals : [];
 
-  host.innerHTML = `
+  const html = `
     <div class="pr-head">
       <div>
         <h1 class="pr-title">🩺 YKS Klinik Muayene & Reçete Çıktısı</h1>
@@ -115,7 +115,17 @@ function printDoctorReport(id) {
       ` : ""}
     </div>
   `;
-  setTimeout(() => window.print(), 60);
+
+  if (typeof openReportPreview === "function") {
+    openReportPreview(rep.title || "Klinik Muayene Raporu", html);
+  } else {
+    ensureModule("report", "./report.min.js")
+      .then(() => {
+        if (typeof openReportPreview === "function") openReportPreview(rep.title || "Klinik Muayene Raporu", html);
+        else { host.innerHTML = html; window.print(); }
+      })
+      .catch(() => { host.innerHTML = html; window.print(); });
+  }
 }
 
 function renderDoctor() {
