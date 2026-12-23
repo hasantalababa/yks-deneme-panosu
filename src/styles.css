@@ -2784,3 +2784,124 @@ tr:last-child td { border-bottom: none; }
 
 
 
+
+/* Doctor Clinic Tab */
+.doc-empty { text-align: center; padding: 40px 20px; }
+.doc-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.doc-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.doc-source-pill, .doc-delta-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg-soft);
+}
+.doc-delta-pill {
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--gold) 35%, var(--border));
+  color: var(--gold-strong);
+}
+.doc-title { font-size: clamp(19px, 3vw, 24px); margin: 0 0 4px; line-height: 1.2; }
+.doc-meta { font-size: 12px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+.doc-print-btn { white-space: nowrap; font-size: 12.5px; padding: 8px 13px; }
+.doc-vitals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.doc-vital-card {
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.doc-vital-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.doc-vital-val { font-size: 18px; font-weight: 700; margin-top: 3px; color: var(--fg); }
+.doc-vital-note { font-size: 11.5px; color: var(--fg-soft); margin-top: 2px; }
+.doc-narrative {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sage) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--sage) 24%, var(--border));
+}
+.doc-narrative-head { font-size: 12px; font-weight: 700; color: var(--sage-strong, var(--fg)); margin-bottom: 5px; }
+.doc-narrative p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--fg-soft); }
+.doc-findings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.doc-finding-card { padding: 15px 17px; }
+.doc-finding-card.is-pos { border-top: 3px solid var(--sage); }
+.doc-finding-card.is-warn { border-top: 3px solid var(--terra); }
+.doc-finding-head { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; }
+.doc-finding-head h3 { margin: 0; font-size: 16px; }
+.doc-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--fg-soft);
+}
+.doc-rx-card { border-left: 4px solid var(--gold); }
+.doc-rx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.doc-rx-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: var(--gold-strong); }
+.doc-rx-mark { font-size: 28px; color: var(--gold-strong); opacity: .75; line-height: 1; }
+.doc-rx-block + .doc-rx-block { margin-top: 15px; padding-top: 13px; border-top: 1px dashed var(--border); }
+.doc-rx-sub { font-size: 12.5px; font-weight: 700; color: var(--fg); margin-bottom: 8px; }
+.doc-targets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 9px;
+}
+.doc-target-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.doc-target-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.doc-target-subj { font-size: 13px; font-weight: 700; color: var(--fg); }
+.doc-target-detail { font-size: 12px; color: var(--fg-soft); margin-top: 5px; line-height: 1.45; }
+.doc-archive-list { display: flex; flex-direction: column; gap: 8px; }
+.doc-archive-row {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  color: inherit;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.doc-archive-row:hover { border-color: var(--gold); }
+.doc-archive-row.active {
+  border-color: var(--sage);
+  background: color-mix(in srgb, var(--sage) 8%, var(--surface));
+}
+.doc-archive-title { font-size: 13.5px; font-weight: 700; color: var(--fg); }
+.doc-archive-meta { font-size: 11.5px; color: var(--muted); display: flex; gap: 5px; margin-top: 2px; }

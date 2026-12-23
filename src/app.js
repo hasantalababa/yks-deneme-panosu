@@ -352,7 +352,7 @@ function isOwner() { return isRealOwner() && !sharePreview; }
 function toggleSharePreview(forceVal) {
   if (!isRealOwner()) return;
   sharePreview = (typeof forceVal === "boolean") ? forceVal : !sharePreview;
-  if (sharePreview && (state.view === "CARDS" || state.view === "SIM" || state.view === "STUDY")) state.view = "HUB";
+  if (sharePreview && (state.view === "CARDS" || state.view === "SIM" || state.view === "STUDY" || state.view === "DOCTOR")) state.view = "HUB";
   const drawer = document.getElementById("theme-drawer");
   if (drawer) drawer.classList.add("hidden");
   applyRoleUI();
@@ -788,6 +788,9 @@ function bootDashboard() {
   const cardCount = (DATA.flashcards || []).length;
   const dCards = document.getElementById("dtab-cards");
   if (dCards) dCards.textContent = cardCount ? `Tekrar (${cardCount})` : "Tekrar";
+  const docCount = (DATA.doctor_reports || []).length;
+  const dDoc = document.getElementById("dtab-doctor");
+  if (dDoc) dDoc.textContent = docCount ? `Doktor (${docCount})` : "Doktor";
   document.getElementById("footer-updated").textContent = `Güncelleme: ${DATA.updated_at} · ${DATA.exams.length} kayıt`;
   render();
   requestAnimationFrame(() => syncMobileNavIndicator(true));
@@ -817,7 +820,7 @@ function setExamFilter(f) {
 
 function setView(v) {
   if (v === "EXAMS") v = state.lastExamView || "ALL";
-  if ((v === "CARDS" || v === "SIM" || v === "STUDY") && !isOwner()) v = "HUB";
+  if ((v === "CARDS" || v === "SIM" || v === "STUDY" || v === "DOCTOR") && !isOwner()) v = "HUB";
   const changed = state.view !== v;
   state.view = v;
   if (isExamView(v)) state.lastExamView = v;
@@ -837,9 +840,10 @@ function setView(v) {
   const vCards = document.getElementById("view-cards");
   const vSim = document.getElementById("view-sim");
   const vStudy = document.getElementById("view-study");
+  const vDoctor = document.getElementById("view-doctor");
 
-  const topActive = v === "HUB" ? vHub : (isExamView(v) ? vExams : (v === "CARDS" ? vCards : (v === "STUDY" ? vStudy : vSim)));
-  [vHub, vExams, vCards, vSim, vStudy].forEach(el => {
+  const topActive = v === "HUB" ? vHub : (isExamView(v) ? vExams : (v === "CARDS" ? vCards : (v === "STUDY" ? vStudy : (v === "DOCTOR" ? vDoctor : vSim))));
+  [vHub, vExams, vCards, vSim, vStudy, vDoctor].forEach(el => {
     if (!el) return;
     el.classList.toggle("hidden", el !== topActive);
     el.classList.remove("view-enter");
@@ -1241,6 +1245,17 @@ function renderHub() {
 
       ${owner ? `
         <div class="hub-pills">
+          <button class="hub-pill featured" onclick="setView('DOCTOR')">
+            <div class="hub-pill-left">
+              <div class="hub-icon">🩺</div>
+              <div style="min-width:0">
+                <div class="hub-title">Doktor Muayenesi & Reçete (${(DATA.doctor_reports || []).length})</div>
+                <div class="hub-desc">Haftalık yapay zekâ teşhisi · bulgular · net reçetesi</div>
+              </div>
+            </div>
+            <span class="hub-arrow">↗</span>
+          </button>
+
           <button class="hub-pill featured" onclick="setView('STUDY')">
             <div class="hub-pill-left">
               <div class="hub-icon">⏱️</div>
@@ -4337,6 +4352,16 @@ function render() {
       ensureModule("study", "./study.min.js")
         .then(() => { if (state.view === "STUDY" && typeof renderStudy === "function") renderStudy(); })
         .catch(() => { if (vst) vst.innerHTML = `<section class="card" style="text-align:center;padding:24px;color:var(--terra)">Çalışma modülü yüklenemedi. İnternet bağlantını kontrol et.</section>`; });
+    }
+  } else if (state.view === "DOCTOR") {
+    if (typeof renderDoctor === "function") {
+      renderDoctor();
+    } else {
+      const vd = document.getElementById("view-doctor");
+      if (vd) vd.innerHTML = `<section class="card" style="text-align:center;padding:32px;color:var(--muted)">🩺 Doktor muayene odası hazırlanıyor...</section>`;
+      ensureModule("doctor", "./doctor.min.js")
+        .then(() => { if (state.view === "DOCTOR" && typeof renderDoctor === "function") renderDoctor(); })
+        .catch(() => { if (vd) vd.innerHTML = `<section class="card" style="text-align:center;padding:24px;color:var(--terra)">Doktor modülü yüklenemedi. İnternet bağlantını kontrol et.</section>`; });
     }
   } else if (state.view === "ALL" || state.view === "OSYM") {
     renderOsymAndArchive(state.view);
