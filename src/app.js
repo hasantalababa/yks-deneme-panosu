@@ -73,8 +73,9 @@ function syncNetworkBadge() {
   if (bar) bar.classList.toggle("hidden", online);
   const badge = document.getElementById("build-badge");
   if (badge) {
+    const ver = DATA && DATA.app_version ? ` · ${DATA.app_version}` : "";
     const build = DATA && DATA.build_id ? ` · #${DATA.build_id}` : "";
-    badge.textContent = (online ? "Durum: Çevrimiçi" : "Durum: Çevrimdışı") + build;
+    badge.textContent = (online ? "Durum: Çevrimiçi" : "Durum: Çevrimdışı") + ver + build;
   }
 }
 
@@ -3575,45 +3576,6 @@ function renderBranchSection(tur, targetHostId) {
           <div class="kpi-mini-sub">${durations.length ? durations.length + " süreli kayıt" : "Süre girilmedi"}</div>
         </div>
       </div>
-
-      <div class="branch-list">
-        ${shownList.map(b => {
-          const pct = b.soru > 0 ? Math.max(0, Math.min(100, Math.round((b.net / b.soru) * 100))) : 0;
-          const bTags = (errMap[b.id] || b.tags || []);
-          const dyTxt = (b.dogru !== null && b.dogru !== undefined) ? ` · ${b.dogru}D ${b.yanlis ?? 0}Y` : "";
-          return `
-            <div class="branch-item">
-              <div class="branch-top">
-                <div style="min-width:0">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span class="tag gold">${escHtml(b.seriesTitle)}</span>
-                    <b>${escHtml(b.yayin)}${b.ad ? " — " + escHtml(b.ad) : ""}</b>
-                    ${b.local ? '<span class="tag sage" style="font-size:10px;padding:1px 6px">⏳ Bekliyor</span>' : ""}
-                  </div>
-                  <div class="branch-meta num" style="margin-top:3px">
-                    <span>${b.tarih}</span>
-                    ${dyTxt ? `<span>${dyTxt}</span>` : ""}
-                    ${b.sure ? `<span>· ⏱️ ${b.sure} dk</span>` : ""}
-                    ${b.notlar ? `<span>· ${escHtml(b.notlar)}</span>` : ""}
-                  </div>
-                </div>
-                <div style="display:flex;align-items:center;gap:6px">
-                  <div class="branch-net num">${fmtNum(b.net)} <span style="font-size:11.5px;color:var(--muted);font-weight:600">/ ${b.soru} (%${pct})</span></div>
-                  <button type="button" class="mini-action" style="padding:3px 7px;font-size:10.5px" onclick="editBranchExam('${b.id}')" title="Düzenle" aria-label="Branş kaydını düzenle">✎</button>
-                  <button type="button" class="mini-action" style="padding:3px 8px;font-size:10.5px" onclick="deleteBranchExam('${b.id}')">Sil</button>
-                </div>
-              </div>
-              <div class="sbar-bg"><div class="sbar-fill-new" style="width:${pct}%"></div></div>
-              ${bTags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap">${bTags.map(tid => { const td = ERROR_TAGS.find(x => x.id === tid); return td ? `<span class="tag terra" style="font-size:10.5px;padding:2px 8px">${td.icon} ${td.label}</span>` : ""; }).join("")}</div>` : ""}
-            </div>
-          `;
-        }).join("")}
-      </div>
-      ${filtered.length > 5 ? `
-        <div style="margin-top:10px;text-align:center">
-          <button type="button" class="mini-action" onclick="toggleBranchListExpanded()">${state.branchListExpanded ? "Daha Az Göster ▴" : `Tüm Kayıtları Göster (${filtered.length}) ▾`}</button>
-        </div>
-      ` : ""}
     `}
   `;
 }
