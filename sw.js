@@ -1,4 +1,4 @@
-const CACHE_NAME = "yks-pano-v38";
+const CACHE_NAME = "yks-pano-v39";
 const FONT_CACHE = "yks-pano-fonts-v1";
 const ASSETS = [
   "./",
@@ -55,8 +55,13 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Encrypted data & HTML shell: network-first (always fresh when online, cached offline)
-  const isFreshFirst = url.pathname.endsWith(".json") || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
+  // Encrypted data, HTML shell, JS & CSS: network-first (always fresh & version-matched when online, cached offline)
+  const isFreshFirst =
+    url.pathname.endsWith(".json") ||
+    url.pathname.endsWith("/") ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith(".js") ||
+    url.pathname.endsWith(".css");
   if (isFreshFirst) {
     event.respondWith(
       fetch(event.request)

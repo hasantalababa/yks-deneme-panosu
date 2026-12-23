@@ -4290,7 +4290,8 @@ function ensureModule(name, src) {
   if (__loadingMods.has(name)) return __loadingMods.get(name);
   const p = new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = src;
+    const ver = (typeof DATA !== "undefined" && DATA && DATA.build_id) ? `?b=${encodeURIComponent(DATA.build_id)}` : "";
+    s.src = src + ver;
     s.async = true;
     s.onload = () => { __loadedMods.add(name); __loadingMods.delete(name); resolve(); };
     s.onerror = () => { __loadingMods.delete(name); reject(new Error(name + " yüklenemedi")); };
