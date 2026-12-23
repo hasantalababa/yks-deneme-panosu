@@ -159,8 +159,8 @@ html.rp-lock, body.rp-lock {
 .pr-box-focus { border-top: 3px solid #D97706; }
 .pr-ul { margin: 5px 0 0; padding-left: 16px; font-size: 10.5px; line-height: 1.5; color: #1E293B; }
 .pr-ul li { margin-bottom: 3px; }
-.pr-bar-track { width: 52px; height: 6px; background: #E2E8F0; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 4px; }
-.pr-bar-fill { height: 100%; background: #2563EB; border-radius: 99px; }
+.pr-bar-track { width: 54px; height: 7px; background: #E2E8F0; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pr-bar-fill { display: block; height: 100%; background: #2563EB; border-radius: 99px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pr-bar-fill.good { background: #16A34A; }
 .pr-bar-fill.warn { background: #D97706; }
 .pr-foot { margin-top: 10px; font-size: 9px; color: #64748B; text-align: right; border-top: 1px solid #E2E8F0; padding-top: 6px; }
