@@ -1,4 +1,4 @@
-const CACHE_NAME = "yks-pano-v39";
+const CACHE_NAME = "yks-pano-v40";
 const FONT_CACHE = "yks-pano-fonts-v1";
 const ASSETS = [
   "./",
