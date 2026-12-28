@@ -3491,6 +3491,9 @@ function renderBranchSection(tur, targetHostId) {
           const dTxt = s.delta !== null
             ? `<span class="tag ${s.delta >= 0 ? 'sage' : 'terra'}" style="font-size:10.5px">${s.delta >= 0 ? "+" : ""}${fmtNum(s.delta)} ${s.delta >= 0 ? "↑" : "↓"}</span>`
             : `<span class="tag gold" style="font-size:10.5px">${fmtNum(s.latest.net)}/${s.latest.soru}</span>`;
+          const sDurs = s.chrono.map(b => b.sure).filter(x => x !== null && x !== undefined && x > 0);
+          const sAvgDur = sDurs.length ? Math.round((sDurs.reduce((a, b) => a + b, 0) / sDurs.length) * 10) / 10 : null;
+          const durChip = sAvgDur !== null ? ` · ⏱️ Ort ${fmtNum(sAvgDur)} dk` : "";
           return `
             <div class="branch-series-card" onclick="setBranchFilter('${s.key}')">
               <div class="branch-series-head">
@@ -3502,7 +3505,7 @@ function renderBranchSection(tur, targetHostId) {
               </div>
               <div class="branch-chart-wrap">${renderBranchSeriesSvg(s.chrono, true, null, s.targetNet)}</div>
               <div class="branch-series-foot num">
-                <span>Rekor: <b style="color:var(--sage)">${fmtNum(s.best.net)}</b> · Son: <b>${fmtNum(s.latest.net)}</b></span>
+                <span>Rekor: <b style="color:var(--sage)">${fmtNum(s.best.net)}</b> · Son: <b>${fmtNum(s.latest.net)}</b>${durChip}</span>
                 <span style="color:var(--gold-strong);font-weight:700">Grafiği Aç →</span>
               </div>
             </div>
