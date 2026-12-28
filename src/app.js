@@ -805,11 +805,12 @@ function positionSlidePill(el, ind, targetBtn, instant) {
 
 function syncSlidingGroup(el, forceInstant) {
   if (!el || el.offsetWidth === 0) return;
+  if (el.dataset.dragging === "1" || el.classList.contains("dragging")) return;
   const btns = getSlideButtons(el);
   if (btns.length < 2) return;
   if (el.id === "q-error-tags" || el.id === "q-brans-seri-chips") return;
   const actives = btns.filter(b => b.dataset.active === "true");
-  if (actives.length !== 1) return; // Skip multi-select or action-only chip rows
+  if (actives.length !== 1) return;
 
   const active = actives[0];
   let ind = el.querySelector(":scope > .slide-pill");
@@ -822,19 +823,22 @@ function syncSlidingGroup(el, forceInstant) {
     el.classList.add("is-sliding");
   }
 
-  const overflows = el.scrollWidth > el.clientWidth + 4;
-  const canDrag = !overflows && (el.matches(".desktop-nav") || el.matches(".seg-group") || el.matches(".chip-row"));
+  const isCompactSeg = el.matches(".desktop-nav") || el.matches(".seg-group");
+  const overflows = !isCompactSeg && el.scrollWidth > el.clientWidth + 4;
+  const canDrag = isCompactSeg || !overflows;
   if (el.classList.contains("can-drag") !== canDrag) {
     el.classList.toggle("can-drag", canDrag);
   }
 
   ind.style.opacity = "1";
   const prev = slidePrevRectMap.get(el);
-  const instant = Boolean(forceInstant || isNew || !prev);
-  positionSlidePill(el, ind, active, instant);
-
-  if (overflows && !isNew && (!prev || prev.x !== active.offsetLeft)) {
-    try { active.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); } catch (_) {}
+  const changed = !prev || Math.abs(prev.x - active.offsetLeft) > 0.5 || Math.abs(prev.w - active.offsetWidth) > 0.5;
+  if (isNew || forceInstant || changed) {
+    const instant = Boolean(forceInstant || isNew || !prev);
+    positionSlidePill(el, ind, active, instant);
+    if (overflows && !isNew && prev && Math.abs(prev.x - active.offsetLeft) > 0.5) {
+      try { active.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); } catch (_) {}
+    }
   }
 
   if (!slideBoundSet.has(el)) {
@@ -892,14 +896,16 @@ function bindSlidingDrag(el) {
 
   el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    if (!moved && Math.abs(e.clientX - startX) > 6) {
+    if (!moved && Math.abs(e.clientX - startX) > 5) {
       moved = true;
+      el.dataset.dragging = "1";
       if (pointerId !== null) {
         try { el.setPointerCapture(pointerId); } catch (_) {}
       }
       el.classList.add("dragging");
     }
     if (moved) {
+      e.preventDefault();
       hoveredBtn = pickByClientX(e.clientX);
     }
   });
@@ -907,22 +913,26 @@ function bindSlidingDrag(el) {
   const endDrag = (e) => {
     if (!dragging) return;
     dragging = false;
+    const wasMoved = moved;
+    const target = wasMoved ? (hoveredBtn || pickByClientX(e.clientX)) : null;
+    delete el.dataset.dragging;
     el.classList.remove("dragging");
     const btns = getSlideButtons(el);
     btns.forEach(b => b.classList.remove("drag-hover"));
-    if (moved) {
-      suppressClickUntil = Date.now() + 260;
-      const target = hoveredBtn || pickByClientX(e.clientX);
-      if (target && target !== startBtn) {
+    const prevStart = startBtn;
+    moved = false;
+    hoveredBtn = null;
+    startBtn = null;
+    pointerId = null;
+
+    if (wasMoved) {
+      suppressClickUntil = Date.now() + 280;
+      if (target && target !== prevStart) {
         target.click();
       } else {
         syncSlidingGroup(el, false);
       }
     }
-    moved = false;
-    hoveredBtn = null;
-    startBtn = null;
-    pointerId = null;
   };
 
   el.addEventListener("pointerup", endDrag);
@@ -952,7 +962,21 @@ function scheduleSlidingSync(forceInstant) {
 function initUniversalSlidingControls() {
   if (slideObserverReady) return;
   slideObserverReady = true;
-  const obs = new MutationObserver(() => scheduleSlidingSync(false));
+  const obs = new MutationObserver((mutations) => {
+    let relevant = false;
+    for (const m of mutations) {
+      if (m.type === "attributes" && m.attributeName === "class") {
+        const t = m.target;
+        if (t && t.classList && (t.classList.contains("dragging") || t.classList.contains("drag-hover") || t.dataset?.dragging === "1")) continue;
+        if (t && (t.matches?.(".seg-btn,.nav-pill,.chip-btn,.desktop-nav,.seg-group,.chip-row") && !t.classList.contains("hidden"))) {
+          continue;
+        }
+      }
+      relevant = true;
+      break;
+    }
+    if (relevant) scheduleSlidingSync(false);
+  });
   obs.observe(document.body, {
     childList: true,
     subtree: true,
@@ -1016,7 +1040,9 @@ function setExamFilter(f) {
 function setView(v) {
   if (v === "EXAMS") v = state.lastExamView || "ALL";
   if ((v === "CARDS" || v === "SIM" || v === "STUDY" || v === "DOCTOR") && !isOwner()) v = "HUB";
-  const changed = state.view !== v;
+  const prevView = state.view;
+  const changed = prevView !== v;
+  const stayingInExams = isExamView(prevView) && isExamView(v);
   state.view = v;
   if (isExamView(v)) state.lastExamView = v;
   state.selectedId = null;
@@ -1041,7 +1067,7 @@ function setView(v) {
   [vHub, vExams, vCards, vSim, vStudy, vDoctor].forEach(el => {
     if (!el) return;
     el.classList.toggle("hidden", el !== topActive);
-    el.classList.remove("view-enter");
+    if (!stayingInExams || el !== vExams) el.classList.remove("view-enter");
   });
 
   if (isExamView(v)) {
@@ -1051,13 +1077,16 @@ function setView(v) {
     updateExamsFilterBar(v);
   }
 
-  if (topActive) {
+  if (topActive && !stayingInExams) {
     void topActive.offsetWidth;
     topActive.classList.add("view-enter");
   }
   render();
-  requestAnimationFrame(() => syncMobileNavIndicator(false));
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  requestAnimationFrame(() => {
+    syncMobileNavIndicator(false);
+    syncAllSlidingIndicators(false);
+  });
+  if (!stayingInExams) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function setSeason(s) {

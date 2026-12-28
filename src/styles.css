@@ -2962,38 +2962,58 @@ tr:last-child td { border-bottom: none; }
    Apple Liquid Glass ("Saydam Mod") + Universal Sliding Controls
    ========================================================= */
 :root {
-  --glass-panel: color-mix(in srgb, var(--card) 74%, transparent);
-  --glass-card: color-mix(in srgb, var(--card) 82%, transparent);
-  --glass-surface: color-mix(in srgb, var(--surface) 64%, transparent);
-  --glass-border: color-mix(in srgb, var(--border) 62%, rgba(255, 255, 255, 0.78));
-  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(15, 23, 42, 0.03);
-  --glass-pill-bg: color-mix(in srgb, var(--card) 92%, rgba(255, 255, 255, 0.85));
-  --glass-pill-border: rgba(255, 255, 255, 0.92);
-  --glass-pill-shadow: 0 3px 10px -3px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --glass-nav-pill: color-mix(in srgb, var(--gold) 15%, rgba(255, 255, 255, 0.84));
-  --glass-nav-pill-border: color-mix(in srgb, var(--gold) 30%, rgba(255, 255, 255, 0.92));
+  --glass-panel: color-mix(in srgb, var(--card) 58%, transparent);
+  --glass-card: color-mix(in srgb, var(--card) 68%, transparent);
+  --glass-surface: rgba(15, 23, 42, 0.055);
+  --glass-subcard: color-mix(in srgb, var(--card) 56%, transparent);
+  --glass-border: color-mix(in srgb, var(--border) 55%, rgba(255, 255, 255, 0.85));
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -1px 0 rgba(15, 23, 42, 0.035);
+  --glass-pill-bg: color-mix(in srgb, var(--card) 94%, #FFFFFF);
+  --glass-pill-border: rgba(255, 255, 255, 0.96);
+  --glass-pill-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --glass-nav-pill: color-mix(in srgb, var(--gold) 15%, rgba(255, 255, 255, 0.86));
+  --glass-nav-pill-border: color-mix(in srgb, var(--gold) 30%, rgba(255, 255, 255, 0.94));
 }
 [data-theme="dark"] {
-  --glass-panel: color-mix(in srgb, var(--card) 68%, transparent);
-  --glass-card: color-mix(in srgb, var(--card) 78%, transparent);
-  --glass-surface: color-mix(in srgb, var(--surface) 58%, transparent);
-  --glass-border: rgba(255, 255, 255, 0.13);
-  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
-  --glass-pill-bg: rgba(255, 255, 255, 0.13);
-  --glass-pill-border: rgba(255, 255, 255, 0.18);
-  --glass-pill-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --glass-nav-pill: color-mix(in srgb, var(--gold) 24%, rgba(255, 255, 255, 0.10));
-  --glass-nav-pill-border: color-mix(in srgb, var(--gold) 42%, rgba(255, 255, 255, 0.18));
+  --glass-panel: color-mix(in srgb, var(--card) 54%, transparent);
+  --glass-card: color-mix(in srgb, var(--card) 64%, transparent);
+  --glass-surface: rgba(255, 255, 255, 0.075);
+  --glass-subcard: color-mix(in srgb, var(--surface) 48%, transparent);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.30);
+  --glass-pill-bg: rgba(255, 255, 255, 0.16);
+  --glass-pill-border: rgba(255, 255, 255, 0.22);
+  --glass-pill-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+  --glass-nav-pill: color-mix(in srgb, var(--gold) 25%, rgba(255, 255, 255, 0.12));
+  --glass-nav-pill-border: color-mix(in srgb, var(--gold) 44%, rgba(255, 255, 255, 0.22));
 }
 
-/* Soft ambient glass cards (subtle translucency so background glows breathe through) */
+/* Fixed ambient color aura layer (works smoothly on iPhone Safari, iPadOS PWA & Android) */
+body {
+  background-image: none;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 85% 55% at 12% 0%, color-mix(in srgb, var(--c1) 18%, transparent), transparent 65%),
+    radial-gradient(ellipse 75% 55% at 92% 14%, color-mix(in srgb, var(--c4) 13%, transparent), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 50% 95%, color-mix(in srgb, var(--c2) 12%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 75% 55%, color-mix(in srgb, var(--c3) 10%, transparent), transparent 65%);
+}
+
+/* Subtle frosted translucent blocks */
 .card,
 .hero-card,
-.official-bar,
+.compact-summary-card,
+.spirit-card,
 .collapsible-card {
   background: var(--glass-card);
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
   border-color: var(--glass-border);
   box-shadow: var(--shadow), var(--glass-inset);
 }
@@ -3003,8 +3023,8 @@ tr:last-child td { border-bottom: none; }
 .exams-filter-bar,
 .update-toast {
   background: var(--glass-panel);
-  backdrop-filter: blur(24px) saturate(185%);
-  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
   border-color: var(--glass-border);
   box-shadow: var(--shadow-sm), var(--glass-inset);
 }
@@ -3015,6 +3035,23 @@ tr:last-child td { border-bottom: none; }
 }
 .desktop-nav .nav-pill {
   border-radius: 999px;
+}
+.exams-filter-bar {
+  border-radius: 999px;
+  padding: 6px 10px 6px 6px;
+}
+@media (max-width: 560px) {
+  .exams-filter-bar {
+    border-radius: 22px;
+    padding: 6px;
+    gap: 6px;
+  }
+  .exams-filter-hint {
+    width: 100%;
+    text-align: center;
+    padding-bottom: 2px;
+    font-size: 11px;
+  }
 }
 .update-toast {
   background: color-mix(in srgb, var(--espresso) 84%, transparent);
@@ -3033,33 +3070,57 @@ tr:last-child td { border-bottom: none; }
   -webkit-backdrop-filter: blur(12px) saturate(140%);
 }
 .modal-sheet {
-  background: color-mix(in srgb, var(--card) 86%, transparent);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
   border-color: var(--glass-border);
   box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.36), var(--glass-inset);
 }
+
+/* Inner blocks: crisp semi-transparent tint WITHOUT nested backdrop-filter glitches */
+.kpi-mini,
+.recent3-box,
 .branch-series-card,
 .doc-archive-row,
 .sub-inspect {
-  background: var(--glass-surface);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  background: var(--glass-subcard);
   border-color: var(--glass-border);
-}
-.seg-group {
-  background: var(--glass-surface);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  border-color: var(--glass-border);
-  border-radius: 999px;
-  padding: 4px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
   box-shadow: var(--glass-inset);
 }
-.seg-group::-webkit-scrollbar { display: none; }
-.seg-btn { border-radius: 999px; }
+.glass-pill-btn {
+  background: var(--glass-panel);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  border: 1px solid var(--glass-border);
+  color: var(--fg);
+  box-shadow: var(--shadow-sm), var(--glass-inset);
+  border-radius: 999px;
+}
+
+/* Segmented capsule tracks: NO overflow-x:auto so dragging NEVER breaks on iPhone/Android */
+.seg-group {
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  padding: 4px;
+  overflow: visible;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+[data-theme="dark"] .seg-group {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+.seg-btn {
+  border-radius: 999px;
+}
+.exams-seg {
+  width: 100%;
+  max-width: 420px;
+}
+@media (max-width: 480px) {
+  .seg-group { padding: 3px; gap: 1px; }
+  .seg-btn { padding: 6px 8px; font-size: 11.5px; }
+  .exams-seg .seg-btn { padding: 7px 6px; font-size: 12.5px; }
+}
 
 /* Single-line swipeable pill rows (no messy multi-line wrapping) */
 .chip-row,
@@ -3079,14 +3140,9 @@ tr:last-child td { border-bottom: none; }
 .swatch-row > .swatch-btn {
   flex-shrink: 0;
 }
-.chip-btn {
-  background: var(--glass-surface);
-  border-color: var(--glass-border);
-  backdrop-filter: blur(12px) saturate(150%);
-  -webkit-backdrop-filter: blur(12px) saturate(150%);
-}
+.chip-btn,
 .swatch-btn {
-  background: var(--glass-surface);
+  background: var(--glass-subcard);
   border-color: var(--glass-border);
 }
 
@@ -3112,8 +3168,11 @@ tr:last-child td { border-bottom: none; }
   box-shadow: var(--glass-pill-shadow);
   z-index: 0;
   pointer-events: none;
-  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1), width 0.34s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.18s ease;
+  transition: transform 0.30s cubic-bezier(0.32, 0.72, 0, 1), width 0.30s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s ease;
   will-change: transform, width;
+}
+@media (max-width: 480px) {
+  .seg-group > .slide-pill { top: 3px; bottom: 3px; }
 }
 .desktop-nav > .slide-pill {
   top: 5px;
@@ -3178,7 +3237,8 @@ tr:last-child td { border-bottom: none; }
 
 /* Keep print exports crisp & solid */
 @media print {
-  .card, .hero-card, .desktop-nav, .theme-drawer, .exams-filter-bar, .modal-sheet, .seg-group, .chip-btn {
+  body::after { display: none !important; }
+  .card, .hero-card, .compact-summary-card, .spirit-card, .desktop-nav, .theme-drawer, .exams-filter-bar, .modal-sheet, .seg-group, .chip-btn, .kpi-mini {
     background: #FFFFFF !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
