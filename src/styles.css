@@ -2988,9 +2988,15 @@ tr:last-child td { border-bottom: none; }
   --glass-nav-pill-border: color-mix(in srgb, var(--gold) 44%, rgba(255, 255, 255, 0.22));
 }
 
-/* Fixed ambient color aura layer (works smoothly on iPhone Safari, iPadOS PWA & Android) */
+/* Fixed ambient color aura layer (body transparent so z-index:-1 aura sits between html --bg and glass cards) */
+html {
+  background-color: var(--bg);
+}
 body {
+  background-color: transparent;
   background-image: none;
+  position: relative;
+  z-index: 0;
 }
 body::after {
   content: "";
@@ -2999,10 +3005,10 @@ body::after {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 85% 55% at 12% 0%, color-mix(in srgb, var(--c1) 18%, transparent), transparent 65%),
-    radial-gradient(ellipse 75% 55% at 92% 14%, color-mix(in srgb, var(--c4) 13%, transparent), transparent 65%),
-    radial-gradient(ellipse 70% 50% at 50% 95%, color-mix(in srgb, var(--c2) 12%, transparent), transparent 65%),
-    radial-gradient(ellipse 55% 40% at 75% 55%, color-mix(in srgb, var(--c3) 10%, transparent), transparent 65%);
+    radial-gradient(ellipse 85% 55% at 12% 0%, color-mix(in srgb, var(--c1) 20%, transparent), transparent 65%),
+    radial-gradient(ellipse 75% 55% at 92% 14%, color-mix(in srgb, var(--c4) 15%, transparent), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 50% 95%, color-mix(in srgb, var(--c2) 14%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 75% 55%, color-mix(in srgb, var(--c3) 11%, transparent), transparent 65%);
 }
 
 /* Subtle frosted translucent blocks */
@@ -3109,6 +3115,12 @@ body::after {
 [data-theme="dark"] .seg-group {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
+.filter-row > .seg-group {
+  background: var(--glass-panel);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  box-shadow: var(--shadow-sm), var(--glass-inset);
+}
 .seg-btn {
   border-radius: 999px;
 }
@@ -3152,7 +3164,7 @@ body::after {
   isolation: isolate;
 }
 .is-sliding.can-drag {
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -3174,16 +3186,22 @@ body::after {
 @media (max-width: 480px) {
   .seg-group > .slide-pill { top: 3px; bottom: 3px; }
 }
-.desktop-nav > .slide-pill {
-  top: 5px;
-  bottom: 5px;
+.desktop-nav > .slide-pill,
+.exams-seg > .slide-pill,
+.filter-row > .seg-group > .slide-pill {
   background: var(--glass-nav-pill);
   border-color: var(--glass-nav-pill-border);
   box-shadow:
     0 3px 12px -3px color-mix(in srgb, var(--gold) 26%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
-[data-theme="dark"] .desktop-nav > .slide-pill {
+.desktop-nav > .slide-pill {
+  top: 5px;
+  bottom: 5px;
+}
+[data-theme="dark"] .desktop-nav > .slide-pill,
+[data-theme="dark"] .exams-seg > .slide-pill,
+[data-theme="dark"] .filter-row > .seg-group > .slide-pill {
   box-shadow:
     0 4px 14px -4px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
@@ -3196,7 +3214,7 @@ body::after {
   box-shadow: 0 3px 10px -3px color-mix(in srgb, var(--gold) 45%, transparent);
 }
 .is-sliding.dragging > .slide-pill {
-  transition: none;
+  transition: width 0.14s ease;
   filter: brightness(1.04);
 }
 .is-sliding > .seg-btn,
@@ -3212,27 +3230,33 @@ body::after {
   border-color: transparent !important;
   box-shadow: none !important;
 }
-.is-sliding.dragging > .nav-pill[data-active="true"]:not(.drag-hover),
-.is-sliding.dragging > .seg-btn[data-active="true"]:not(.drag-hover) {
-  color: var(--muted);
-  font-weight: 600;
-}
-.is-sliding.dragging > .chip-btn[data-active="true"]:not(.drag-hover) {
-  color: var(--fg-soft);
-}
-.is-sliding > .nav-pill[data-active="true"],
-.is-sliding > .nav-pill.drag-hover {
-  color: var(--gold-strong);
-  font-weight: 700;
-}
 .is-sliding > .seg-btn[data-active="true"],
 .is-sliding > .seg-btn.drag-hover {
   color: var(--fg);
   font-weight: 700;
 }
+.is-sliding > .nav-pill[data-active="true"],
+.is-sliding > .nav-pill.drag-hover,
+.exams-seg.is-sliding > .seg-btn[data-active="true"],
+.exams-seg.is-sliding > .seg-btn.drag-hover,
+.filter-row > .seg-group.is-sliding > .seg-btn[data-active="true"],
+.filter-row > .seg-group.is-sliding > .seg-btn.drag-hover {
+  color: var(--gold-strong);
+  font-weight: 700;
+}
 .is-sliding > .chip-btn[data-active="true"],
 .is-sliding > .chip-btn.drag-hover {
   color: var(--gold-fg);
+}
+.is-sliding.dragging > .nav-pill[data-active="true"]:not(.drag-hover),
+.is-sliding.dragging > .seg-btn[data-active="true"]:not(.drag-hover),
+.exams-seg.is-sliding.dragging > .seg-btn[data-active="true"]:not(.drag-hover),
+.filter-row > .seg-group.is-sliding.dragging > .seg-btn[data-active="true"]:not(.drag-hover) {
+  color: var(--muted);
+  font-weight: 600;
+}
+.is-sliding.dragging > .chip-btn[data-active="true"]:not(.drag-hover) {
+  color: var(--fg-soft);
 }
 
 /* Keep print exports crisp & solid */

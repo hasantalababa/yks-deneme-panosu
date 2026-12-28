@@ -803,12 +803,12 @@ function positionSlidePill(el, ind, targetBtn, instant) {
   slidePrevRectMap.set(el, { w, x });
 }
 
-function syncSlidingGroup(el, forceInstant) {
+function syncSlidingGroup(el, forceInstant, forceSnap) {
   if (!el || el.offsetWidth === 0) return;
   if (el.dataset.dragging === "1" || el.classList.contains("dragging")) return;
   const btns = getSlideButtons(el);
   if (btns.length < 2) return;
-  if (el.id === "q-error-tags" || el.id === "q-brans-seri-chips") return;
+  if (el.id === "q-error-tags" || el.id === "q-brans-seri-chips" || el.id === "subtable-chips") return;
   const actives = btns.filter(b => b.dataset.active === "true");
   if (actives.length !== 1) return;
 
@@ -833,8 +833,8 @@ function syncSlidingGroup(el, forceInstant) {
   ind.style.opacity = "1";
   const prev = slidePrevRectMap.get(el);
   const changed = !prev || Math.abs(prev.x - active.offsetLeft) > 0.5 || Math.abs(prev.w - active.offsetWidth) > 0.5;
-  if (isNew || forceInstant || changed) {
-    const instant = Boolean(forceInstant || isNew || !prev);
+  if (isNew || forceInstant || forceSnap || changed) {
+    const instant = Boolean(forceInstant || isNew || (!prev && !forceSnap));
     positionSlidePill(el, ind, active, instant);
     if (overflows && !isNew && prev && Math.abs(prev.x - active.offsetLeft) > 0.5) {
       try { active.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); } catch (_) {}
@@ -851,9 +851,11 @@ function bindSlidingDrag(el) {
   let dragging = false;
   let moved = false;
   let startX = 0;
+  let startY = 0;
   let startBtn = null;
   let hoveredBtn = null;
   let suppressClickUntil = 0;
+  let isProgrammaticClick = false;
   let pointerId = null;
 
   const pickByClientX = (clientX) => {
@@ -875,6 +877,7 @@ function bindSlidingDrag(el) {
     const clampedX = Math.max(minLeft, Math.min(maxRight - targetW, relX - targetW / 2));
     ind.style.width = `${targetW}px`;
     ind.style.transform = `translate3d(${clampedX}px, 0, 0)`;
+    slidePrevRectMap.set(el, { w: targetW, x: clampedX });
 
     if (nearest !== hoveredBtn) {
       tapHaptic(5);
@@ -889,6 +892,7 @@ function bindSlidingDrag(el) {
     dragging = true;
     moved = false;
     startX = e.clientX;
+    startY = e.clientY;
     pointerId = e.pointerId;
     hoveredBtn = null;
     startBtn = getSlideButtons(el).find(b => b.dataset.active === "true") || null;
@@ -896,16 +900,26 @@ function bindSlidingDrag(el) {
 
   el.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    if (!moved && Math.abs(e.clientX - startX) > 5) {
-      moved = true;
-      el.dataset.dragging = "1";
-      if (pointerId !== null) {
-        try { el.setPointerCapture(pointerId); } catch (_) {}
+    if (!moved) {
+      const dx = Math.abs(e.clientX - startX);
+      const dy = Math.abs(e.clientY - startY);
+      if (dy > 8 && dy > dx * 1.25) {
+        dragging = false;
+        pointerId = null;
+        startBtn = null;
+        return;
       }
-      el.classList.add("dragging");
+      if (dx > 5 && dx >= dy) {
+        moved = true;
+        el.dataset.dragging = "1";
+        if (pointerId !== null) {
+          try { el.setPointerCapture(pointerId); } catch (_) {}
+        }
+        el.classList.add("dragging");
+      }
     }
     if (moved) {
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       hoveredBtn = pickByClientX(e.clientX);
     }
   });
@@ -913,32 +927,47 @@ function bindSlidingDrag(el) {
   const endDrag = (e) => {
     if (!dragging) return;
     dragging = false;
+    const isCancel = e.type === "pointercancel" || e.type === "lostpointercapture";
     const wasMoved = moved;
-    const target = wasMoved ? (hoveredBtn || pickByClientX(e.clientX)) : null;
+    const pid = pointerId;
+    const target = (wasMoved && !isCancel) ? (pickByClientX(e.clientX) || hoveredBtn) : null;
+    const prevStart = startBtn;
+
     delete el.dataset.dragging;
     el.classList.remove("dragging");
     const btns = getSlideButtons(el);
     btns.forEach(b => b.classList.remove("drag-hover"));
-    const prevStart = startBtn;
     moved = false;
     hoveredBtn = null;
     startBtn = null;
     pointerId = null;
 
+    if (pid !== null) {
+      try {
+        if (el.hasPointerCapture && el.hasPointerCapture(pid)) el.releasePointerCapture(pid);
+      } catch (_) {}
+    }
+
     if (wasMoved) {
-      suppressClickUntil = Date.now() + 280;
       if (target && target !== prevStart) {
-        target.click();
-      } else {
-        syncSlidingGroup(el, false);
+        isProgrammaticClick = true;
+        try {
+          target.click();
+        } finally {
+          isProgrammaticClick = false;
+        }
       }
+      suppressClickUntil = Date.now() + 300;
+      syncSlidingGroup(el, false, true);
+      requestAnimationFrame(() => syncSlidingGroup(el, false, true));
     }
   };
 
   el.addEventListener("pointerup", endDrag);
   el.addEventListener("pointercancel", endDrag);
+  el.addEventListener("lostpointercapture", endDrag);
   el.addEventListener("click", (e) => {
-    if (Date.now() < suppressClickUntil) {
+    if (!isProgrammaticClick && Date.now() < suppressClickUntil) {
       e.preventDefault();
       e.stopPropagation();
     }
@@ -947,7 +976,7 @@ function bindSlidingDrag(el) {
 
 function syncAllSlidingIndicators(forceInstant) {
   document.querySelectorAll(".desktop-nav, .seg-group, .chip-row").forEach(el => {
-    syncSlidingGroup(el, forceInstant);
+    syncSlidingGroup(el, forceInstant, false);
   });
 }
 
@@ -1094,9 +1123,10 @@ function setSeason(s) {
   state.selectedId = null;
   state.subSelectedId = null;
   document.querySelectorAll("[data-season]").forEach(el => {
-    el.dataset.active = (el.dataset.season === s);
+    el.dataset.active = String(el.dataset.season === s);
   });
   render();
+  requestAnimationFrame(() => syncAllSlidingIndicators(false));
 }
 
 function toggleSort() {
