@@ -3571,9 +3571,9 @@ function renderBranchSection(tur, targetHostId) {
           <div class="kpi-mini-sub">${best ? escHtml(best.yayin) : "—"}</div>
         </div>
         <div class="kpi-mini">
-          <div class="kpi-mini-label">Ort. Süre</div>
-          <div class="kpi-mini-val num">${avgDur !== null ? avgDur + " dk" : "—"}</div>
-          <div class="kpi-mini-sub">${durations.length ? durations.length + " süreli kayıt" : "Süre girilmedi"}</div>
+          <div class="kpi-mini-label">${activeSeries ? "Seri Ort. Süre" : "Ort. Süre"}</div>
+          <div class="kpi-mini-val num">${activeSeries ? (avgDur !== null ? avgDur + " dk" : "—") : "—"}</div>
+          <div class="kpi-mini-sub">${activeSeries ? (durations.length ? durations.length + " süreli kayıt" : "Süre girilmedi") : "Seri bazında izlenir"}</div>
         </div>
       </div>
     `}
