@@ -851,7 +851,6 @@ function bindSlidingDrag(el) {
   let dragging = false;
   let moved = false;
   let startX = 0;
-  let startY = 0;
   let startBtn = null;
   let hoveredBtn = null;
   let suppressClickUntil = 0;
@@ -886,51 +885,31 @@ function bindSlidingDrag(el) {
     return nearest;
   };
 
-  el.addEventListener("pointerdown", (e) => {
-    if (!el.classList.contains("can-drag")) return;
-    if (e.button !== undefined && e.button !== 0) return;
-    dragging = true;
-    moved = false;
-    startX = e.clientX;
-    startY = e.clientY;
-    pointerId = e.pointerId;
-    hoveredBtn = null;
-    startBtn = getSlideButtons(el).find(b => b.dataset.active === "true") || null;
-  });
-
-  el.addEventListener("pointermove", (e) => {
+  const onWindowMove = (e) => {
     if (!dragging) return;
-    if (!moved) {
-      const dx = Math.abs(e.clientX - startX);
-      const dy = Math.abs(e.clientY - startY);
-      if (dy > 8 && dy > dx * 1.25) {
-        dragging = false;
-        pointerId = null;
-        startBtn = null;
-        return;
-      }
-      if (dx > 5 && dx >= dy) {
-        moved = true;
-        el.dataset.dragging = "1";
-        if (pointerId !== null) {
-          try { el.setPointerCapture(pointerId); } catch (_) {}
-        }
-        el.classList.add("dragging");
-      }
+    if (pointerId !== null && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+    if (!moved && Math.abs(e.clientX - startX) > 4) {
+      moved = true;
+      el.dataset.dragging = "1";
+      el.classList.add("dragging");
     }
     if (moved) {
       if (e.cancelable) e.preventDefault();
       hoveredBtn = pickByClientX(e.clientX);
     }
-  });
+  };
 
-  const endDrag = (e) => {
+  const onWindowEnd = (e) => {
     if (!dragging) return;
+    if (pointerId !== null && e.pointerId !== undefined && e.pointerId !== pointerId) return;
     dragging = false;
-    const isCancel = e.type === "pointercancel" || e.type === "lostpointercapture";
+    window.removeEventListener("pointermove", onWindowMove);
+    window.removeEventListener("pointerup", onWindowEnd);
+    window.removeEventListener("pointercancel", onWindowEnd);
+
     const wasMoved = moved;
-    const pid = pointerId;
-    const target = (wasMoved && !isCancel) ? (pickByClientX(e.clientX) || hoveredBtn) : null;
+    const endX = (typeof e.clientX === "number" && e.clientX !== 0) ? e.clientX : null;
+    const target = wasMoved ? (endX !== null ? (pickByClientX(endX) || hoveredBtn) : hoveredBtn) : null;
     const prevStart = startBtn;
 
     delete el.dataset.dragging;
@@ -942,12 +921,6 @@ function bindSlidingDrag(el) {
     startBtn = null;
     pointerId = null;
 
-    if (pid !== null) {
-      try {
-        if (el.hasPointerCapture && el.hasPointerCapture(pid)) el.releasePointerCapture(pid);
-      } catch (_) {}
-    }
-
     if (wasMoved) {
       if (target && target !== prevStart) {
         isProgrammaticClick = true;
@@ -957,15 +930,35 @@ function bindSlidingDrag(el) {
           isProgrammaticClick = false;
         }
       }
-      suppressClickUntil = Date.now() + 300;
+      suppressClickUntil = Date.now() + 320;
       syncSlidingGroup(el, false, true);
       requestAnimationFrame(() => syncSlidingGroup(el, false, true));
     }
   };
 
-  el.addEventListener("pointerup", endDrag);
-  el.addEventListener("pointercancel", endDrag);
-  el.addEventListener("lostpointercapture", endDrag);
+  el.addEventListener("pointerdown", (e) => {
+    if (!el.classList.contains("can-drag")) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    pointerId = e.pointerId;
+    hoveredBtn = null;
+    startBtn = getSlideButtons(el).find(b => b.dataset.active === "true") || null;
+    window.addEventListener("pointermove", onWindowMove, { passive: false });
+    window.addEventListener("pointerup", onWindowEnd);
+    window.addEventListener("pointercancel", onWindowEnd);
+  });
+
+  // iOS Safari WebKit guard: prevent page scroll / back-swipe from stealing horizontal pill drag
+  el.addEventListener("touchmove", (e) => {
+    if (!dragging || !el.classList.contains("can-drag")) return;
+    const t = e.touches && e.touches[0];
+    if (t && (moved || Math.abs(t.clientX - startX) > 4)) {
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+
   el.addEventListener("click", (e) => {
     if (!isProgrammaticClick && Date.now() < suppressClickUntil) {
       e.preventDefault();
