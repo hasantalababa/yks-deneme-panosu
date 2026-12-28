@@ -1,14 +1,15 @@
-const CACHE_NAME = "yks-pano-v42";
+const CACHE_NAME = "yks-pano-v43";
 const FONT_CACHE = "yks-pano-fonts-v1";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.min.css",
   "./app.min.js",
-  "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-touch-icon.png"
+  "./manifest.webmanifest?v=43",
+  "./icon.svg?v=43",
+  "./icon-192.png?v=43",
+  "./icon-512.png?v=43",
+  "./apple-touch-icon.png?v=43"
 ];
 
 self.addEventListener("install", (event) => {
