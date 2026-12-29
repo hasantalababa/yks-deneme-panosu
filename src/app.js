@@ -3754,7 +3754,10 @@ function renderBranchSection(tur, targetHostId) {
     const mean = avg(chrono.map(x => x.net));
     const pct = avg(chrono.map(x => x.soru > 0 ? (x.net / x.soru) * 100 : null));
     const targetNet = typeof brTargets[s.key] === "number" ? brTargets[s.key] : null;
-    return { ...s, chrono, latest, delta, best, mean, pct, targetNet };
+    const pubSet = [...new Set(chrono.map(x => (x.yayin || "").trim()).filter(Boolean))];
+    const missingPubs = pubSet.filter(p => !s.title.toLowerCase().includes(p.toLowerCase()));
+    const pubLabel = missingPubs.join(" · ");
+    return { ...s, chrono, latest, delta, best, mean, pct, targetNet, pubLabel };
   });
 
   if (state.branchFilter !== "ALL" && !seriesMap.has(state.branchFilter)) {
@@ -3783,7 +3786,7 @@ function renderBranchSection(tur, targetHostId) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <button type="button" class="mini-action" onclick="setBranchFilter('ALL')">← Tüm Seriler</button>
-            <b style="font-size:14.5px">${escHtml(activeSeries.title)}</b>
+            <b style="font-size:14.5px">${escHtml(activeSeries.title)}${activeSeries.pubLabel ? ` <span style="font-size:11.5px;font-weight:500;color:var(--muted)">· ${escHtml(activeSeries.pubLabel)}</span>` : ""}</b>
             <span class="tag gold">${activeSeries.chrono.length} deneme</span>
             <button type="button" class="mini-action" onclick="setBranchSeriesTarget('${activeSeries.key}',${activeSeries.defaultSoru},'${safeTitle}')" title="Grafik hedef net çizgisini ayarla">${activeSeries.targetNet !== null ? `Hedef: ${fmtNum(activeSeries.targetNet)} ✎` : "+ Hedef"}</button>
           </div>
@@ -3819,7 +3822,7 @@ function renderBranchSection(tur, targetHostId) {
             <div class="branch-series-card" onclick="setBranchFilter('${s.key}')">
               <div class="branch-series-head">
                 <div style="min-width:0">
-                  <div class="branch-series-title">${escHtml(s.title)}</div>
+                  <div class="branch-series-title">${escHtml(s.title)}${s.pubLabel ? ` <span style="font-size:11px;font-weight:500;color:var(--muted);white-space:nowrap">· ${escHtml(s.pubLabel)}</span>` : ""}</div>
                   <div class="branch-series-sub num">${s.chrono.length} deneme · Ort ${fmtNum(s.mean)}/${s.latest.soru} (%${s.pct !== null ? Math.round(s.pct) : "—"})${s.targetNet !== null ? ` · Hedef ${fmtNum(s.targetNet)}` : ""}</div>
                 </div>
                 ${dTxt}
@@ -3872,7 +3875,7 @@ function renderBranchSection(tur, targetHostId) {
     ` : `
       <div class="chip-row" style="margin-bottom:12px">
         <button type="button" class="chip-btn" data-active="${state.branchFilter==='ALL'}" onclick="setBranchFilter('ALL')">Tümü (${all.length})</button>
-        ${seriesList.map(s => `<button type="button" class="chip-btn" data-active="${state.branchFilter===s.key}" onclick="setBranchFilter('${s.key}')">${escHtml(s.title)} (${s.chrono.length})</button>`).join("")}
+        ${seriesList.map(s => `<button type="button" class="chip-btn" data-active="${state.branchFilter===s.key}" onclick="setBranchFilter('${s.key}')">${escHtml(s.title)}${s.pubLabel ? ` <span style="opacity:.68;font-weight:500">· ${escHtml(s.pubLabel)}</span>` : ""} (${s.chrono.length})</button>`).join("")}
       </div>
 
       ${diagHtml}
@@ -3883,7 +3886,7 @@ function renderBranchSection(tur, targetHostId) {
         <div class="kpi-mini">
           <div class="kpi-mini-label">Deneme Sayısı</div>
           <div class="kpi-mini-val num">${filtered.length}</div>
-          <div class="kpi-mini-sub">${escHtml(activeSeries.title)}</div>
+          <div class="kpi-mini-sub">${escHtml(activeSeries.title)}${activeSeries.pubLabel ? ` · ${escHtml(activeSeries.pubLabel)}` : ""}</div>
         </div>
         <div class="kpi-mini">
           <div class="kpi-mini-label">Ortalama Net</div>
