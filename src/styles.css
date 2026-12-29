@@ -995,6 +995,7 @@ body::before {
 .dot-hollow { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--s4); background: var(--card); display: inline-block; }
 .diamond { width: 9px; height: 9px; transform: rotate(45deg); background: var(--card); border: 2px solid var(--official); display: inline-block; }
 .dash-line { width: 14px; border-top: 2px dashed var(--lvl-good); display: inline-block; }
+.avg-line { width: 14px; border-top: 2px dotted var(--s1); display: inline-block; }
 .seg-line { width: 13px; height: 3px; border-radius: 99px; display: inline-block; }
 
 .chart-scroll {
