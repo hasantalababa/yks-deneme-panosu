@@ -1642,14 +1642,14 @@ function renderInspect(d) {
 function buildTimelineSvg(tur, data, selectedId) {
   const tgt = DATA.targets[tur];
   const W = Math.max(680, data.length * 46 + 96);
-  const H = 288;
-  const pad = { top: 30, right: 36, bottom: 62, left: 42 };
+  const H = 304;
+  const pad = { top: 44, right: 36, bottom: 62, left: 42 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
   const nets = data.map(d => d.toplam);
   const minVal = Math.max(0, Math.floor((Math.min(...nets) - 8) / 5) * 5);
-  const maxVal = Math.min(tur === "TYT" ? 120 : 80, Math.max(tgt + 5, Math.ceil((Math.max(...nets) + 6) / 5) * 5));
+  const maxVal = Math.min(tur === "TYT" ? 120 : 80, Math.max(tgt + 7, Math.ceil((Math.max(...nets) + 6) / 5) * 5));
 
   const xAt = i => data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
   const yAt = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
@@ -1662,19 +1662,18 @@ function buildTimelineSvg(tur, data, selectedId) {
     svg += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)">${v}</text>`;
   }
 
-  // Target line (unified rule: green = target)
-  const yTgt = yAt(tgt);
-  svg += `<line x1="${pad.left}" y1="${yTgt}" x2="${W - pad.right}" y2="${yTgt}" stroke="var(--lvl-good)" stroke-width="1.8" stroke-dasharray="6 4" />`;
-  svg += `<text x="${W - pad.right - 2}" y="${yTgt - 6}" text-anchor="end" fill="var(--lvl-good)" font-weight="700">Hedef ${fmtNum(tgt)}</text>`;
-
-  // Highlight 2026-27 zone
+  // Highlight 2026-27 zone (background tint & vertical divider; label sits in top header band)
   const idx26 = data.findIndex(d => d.sezon === "2026-27");
   if (idx26 > 0) {
     const xDiv = (xAt(idx26 - 1) + xAt(idx26)) / 2;
     svg += `<rect x="${xDiv}" y="${pad.top}" width="${W - pad.right - xDiv}" height="${plotH}" fill="var(--s1)" opacity="0.06" rx="6" />`;
-    svg += `<line x1="${xDiv}" y1="${pad.top}" x2="${xDiv}" y2="${pad.top + plotH}" stroke="var(--s1)" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.7" />`;
-    svg += `<text x="${xDiv + 6}" y="${pad.top + 14}" fill="var(--s1)" font-weight="700">2026–27 →</text>`;
+    svg += `<line x1="${xDiv}" y1="${pad.top}" x2="${xDiv}" y2="${pad.top + plotH}" stroke="var(--s1)" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.65" />`;
   }
+
+  // Target line (unified rule: green = target)
+  const yTgt = yAt(tgt);
+  svg += `<line x1="${pad.left}" y1="${yTgt}" x2="${W - pad.right}" y2="${yTgt}" stroke="var(--lvl-good)" stroke-width="1.8" stroke-dasharray="6 4" />`;
+  svg += `<text x="${W - pad.right - 2}" y="${yTgt - 5}" text-anchor="end" fill="var(--lvl-good)" font-weight="700" style="font-size:10.5px">Hedef ${fmtNum(tgt)}</text>`;
 
   // Segments by season (neutral palette so green/yellow/red belong strictly to target distance)
   const segs = [];
@@ -1691,6 +1690,7 @@ function buildTimelineSvg(tur, data, selectedId) {
     svg += `<line x1="${xAt(a)}" y1="${yAt(data[a].toplam)}" x2="${xAt(b)}" y2="${yAt(data[b].toplam)}" stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="4 4" opacity="0.5" />`;
   }
 
+  let lastHeaderRight = pad.left - 6;
   segs.forEach((seg, sIdx) => {
     const sz = data[seg[0]].sezon;
     const col = sz === "2026-27" ? "var(--s1)" : (sz === "2025-26" ? "var(--s2)" : "var(--s4)");
@@ -1698,8 +1698,8 @@ function buildTimelineSvg(tur, data, selectedId) {
       const pts = seg.map(i => `${xAt(i)},${yAt(data[i].toplam)}`).join(" ");
       svg += `<polyline fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts}" opacity="0.88" />`;
     }
-    // Per-season average line (computed strictly from this season's exams)
-    const segAvg = avg(seg.map(i => data[i].toplam));
+    // Per-season average line (computed strictly from this season's exams; only when >= 2 exams)
+    const segAvg = seg.length >= 2 ? avg(seg.map(i => data[i].toplam)) : null;
     if (segAvg !== null) {
       const xStart = segs.length === 1 || sIdx === 0
         ? pad.left
@@ -1709,17 +1709,23 @@ function buildTimelineSvg(tur, data, selectedId) {
         : (xAt(seg[seg.length - 1]) + xAt(segs[sIdx + 1][0])) / 2 - 4;
       const yAvg = yAt(segAvg);
       const spanW = xEnd - xStart;
-      svg += `<line x1="${xStart}" y1="${yAvg}" x2="${xEnd}" y2="${yAvg}" stroke="${col}" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.82" />`;
-      // Place clean pill label for this season's average (avoiding collision with Hedef label)
+      svg += `<line x1="${xStart}" y1="${yAvg}" x2="${xEnd}" y2="${yAvg}" stroke="${col}" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.78" />`;
+
+      // Dedicated top header badge (outside plot area so it NEVER collides with data points or Hedef)
       const shortSz = sz.slice(2).replace("-", "–");
-      const labelTxt = spanW >= 115 ? `${shortSz} Ort ${fmtNum(segAvg)}` : `Ort ${fmtNum(segAvg)}`;
-      const pillW = Math.max(54, labelTxt.length * 6.2 + 12);
-      const pillH = 16;
-      const placeBelow = Math.abs(yAvg - yTgt) < 18;
-      const pillY = placeBelow ? Math.min(pad.top + plotH - pillH - 2, yAvg + 4) : Math.max(pad.top + 2, yAvg - pillH - 4);
-      const pillX = spanW >= pillW + 8 ? (xEnd - pillW - 2) : Math.max(pad.left, Math.min(W - pad.right - pillW, (xStart + xEnd) / 2 - pillW / 2));
-      svg += `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="var(--card)" opacity="0.9" stroke="${col}" stroke-width="0.9" stroke-opacity="0.45" />`;
-      svg += `<text x="${pillX + pillW / 2}" y="${pillY + 11.5}" text-anchor="middle" fill="${col}" font-weight="700" style="font-size:10px">${labelTxt}</text>`;
+      const labelTxt = spanW >= 105 ? `${shortSz} Ort ${fmtNum(segAvg)}` : `Ort ${fmtNum(segAvg)}`;
+      const pillW = Math.max(58, labelTxt.length * 6.3 + 14);
+      const pillH = 18;
+      const pillY = 10;
+      let pillX = sIdx === segs.length - 1
+        ? Math.min(W - pad.right - pillW, Math.max(xStart + 2, xEnd - pillW))
+        : Math.max(xStart + 2, (xStart + xEnd) / 2 - pillW / 2);
+      if (pillX < lastHeaderRight + 6) pillX = lastHeaderRight + 6;
+      if (pillX + pillW <= W - pad.right + 4) {
+        lastHeaderRight = pillX + pillW;
+        svg += `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="5" fill="var(--card)" stroke="${col}" stroke-width="1" stroke-opacity="0.55" />`;
+        svg += `<text x="${pillX + pillW / 2}" y="${pillY + 12.5}" text-anchor="middle" fill="${col}" font-weight="700" style="font-size:10px">${labelTxt}</text>`;
+      }
     }
   });
 
@@ -1728,6 +1734,7 @@ function buildTimelineSvg(tur, data, selectedId) {
   const labelStride = Math.max(1, Math.ceil(72 / Math.max(1, dx)));
 
   // Points (fill color strictly follows target-distance rule: green / yellow / red)
+  let prevValBelow = false;
   data.forEach((d, i) => {
     const cx = xAt(i), cy = yAt(d.toplam);
     const lvl = getTargetLevel(d.toplam, tgt);
@@ -1739,11 +1746,17 @@ function buildTimelineSvg(tur, data, selectedId) {
       ? `<rect x="${cx - 6}" y="${cy - 6}" width="12" height="12" transform="rotate(45 ${cx} ${cy})" fill="${col}" stroke="var(--official)" stroke-width="2.3" />`
       : `<circle cx="${cx}" cy="${cy}" r="${isSel ? 6.6 : 5}" fill="${d.ozet ? 'var(--card)' : col}" stroke="${d.ozet ? col : 'var(--card)'}" stroke-width="${d.ozet ? 2.5 : 2}" />`;
 
-    // Slight vertical stagger if previous point is very close horizontally & vertically
-    let valY = cy - 11;
-    if (i > 0 && dx < 54 && Math.abs(yAt(data[i - 1].toplam) - cy) < 14 && (i % 2 === 1)) {
-      valY = cy + 19;
+    // Smart label placement: avoid top edge, target line label, and close neighbors
+    let putBelow = false;
+    if (cy < pad.top + 18) {
+      putBelow = true;
+    } else if (isLast && Math.abs(cy - yTgt) < 18) {
+      putBelow = true;
+    } else if (i > 0 && dx < 60 && Math.abs(yAt(data[i - 1].toplam) - cy) < 16 && !prevValBelow) {
+      putBelow = true;
     }
+    prevValBelow = putBelow;
+    const valY = putBelow ? cy + 19 : cy - 11;
 
     svg += `
       <g style="cursor:pointer" data-eid="${d.id}">
@@ -2186,7 +2199,7 @@ function renderMiniTrendSvg(tur) {
       const pts = seg.map(i => `${xAt(i)},${yAt(data[i].toplam)}`).join(" ");
       svg += `<polyline fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts}" opacity="0.85" />`;
     }
-    const segAvg = avg(seg.map(i => data[i].toplam));
+    const segAvg = seg.length >= 2 ? avg(seg.map(i => data[i].toplam)) : null;
     if (segAvg !== null) {
       const xStart = mSegs.length === 1 || sIdx === 0
         ? pad.left
@@ -2195,10 +2208,10 @@ function renderMiniTrendSvg(tur) {
         ? W - pad.right
         : (xAt(seg[seg.length - 1]) + xAt(mSegs[sIdx + 1][0])) / 2 - 2;
       const yAvg = yAt(segAvg);
-      svg += `<line x1="${xStart}" y1="${yAvg}" x2="${xEnd}" y2="${yAvg}" stroke="${col}" stroke-width="1.3" stroke-dasharray="2.5 2.5" opacity="0.82" />`;
-      if (sIdx === mSegs.length - 1 || (xEnd - xStart) >= 95) {
-        const yLbl = Math.abs(yAvg - yTgt) < 13 ? yAvg + 10 : yAvg - 3.5;
-        svg += `<text x="${xEnd - 2}" y="${yLbl}" text-anchor="end" fill="${col}" font-weight="700" style="font-size:9.5px">Ort ${fmtNum(segAvg)}</text>`;
+      svg += `<line x1="${xStart}" y1="${yAvg}" x2="${xEnd}" y2="${yAvg}" stroke="${col}" stroke-width="1.3" stroke-dasharray="2.5 2.5" opacity="0.8" />`;
+      if (sIdx === mSegs.length - 1) {
+        const shortSz = sz.slice(2).replace("-", "–");
+        svg += `<text x="${pad.left + 2}" y="${pad.top - 5}" text-anchor="start" fill="${col}" font-weight="700" style="font-size:9.5px">${shortSz} Ort ${fmtNum(segAvg)}</text>`;
       }
     }
   });
